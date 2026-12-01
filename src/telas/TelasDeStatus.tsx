@@ -118,17 +118,23 @@ export function AcessoAutorizado({ funcionario }: { funcionario: Funcionario }) 
   )
 }
 
-// Figma: 09 · Acesso recusado
+// Figma: 09 · Acesso recusado (também quando passou do horário limite)
 export function AcessoRecusado() {
   const navegar = useNavigate()
+  const leitura = useLocation().state as LeituraQr | null
+  const foraDoHorario = leitura?.tipo === 'fora_do_horario'
   return (
     <TelaStatus
       tituloTela="Resultado do acesso"
       Icone={X}
       tom="erro"
-      titulo="Acesso não autorizado"
-      texto="Seu acesso não foi liberado. Procure a equipe da portaria."
-      acoes={<Botao onClick={() => navegar('/inicio')}>Voltar ao início</Botao>}
+      titulo={foraDoHorario ? 'Entrada fora do horário' : 'Acesso não autorizado'}
+      texto={
+        foraDoHorario
+          ? 'Você passou do horário limite de entrada. Procure a portaria: o RH já foi avisado e pode liberar sua entrada.'
+          : 'Seu acesso não foi liberado. Procure a equipe da portaria.'
+      }
+      acoes={<Botao onClick={() => navegar('/inicio', { replace: true })}>Voltar ao início</Botao>}
     />
   )
 }

@@ -23,13 +23,13 @@ declare r jsonb; r2 jsonb; n int;
 begin
   -- T1 visitante novo
   r := public.registrar_entrada_externo('visitante','  Maria   Souza ','cpf','529.982.247-25','ACME Ltda',
-        '10000000-0000-0000-0000-000000000001','Carlos (Compras)','Reunião',null);
+        '10000000-0000-0000-0000-000000000001','Carlos (Compras)','Reunião',null, p_documento_conferido => true);
   assert r->>'tipo' = 'entrada' and (r->>'pessoa_nova')::boolean, 'T1 ' || r;
   assert r->>'nome' = 'Maria Souza', 'T1 nome normalizado';
   raise notice 'OK  T1 visitante novo: %', r;
 
   -- T2 mesma pessoa já dentro: erro e nada duplicado
-  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('visitante','Maria Souza','cpf','52998224725')$q$, 'já está dentro');
+  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('visitante','Maria Souza','cpf','52998224725', p_documento_conferido => true)$q$, 'já está dentro');
   select count(*) into n from public.pessoas where nome = 'Maria Souza';
   assert n = 1, 'T2 duplicou pessoa';
 
@@ -40,22 +40,22 @@ begin
   raise notice 'OK  T3 saída registrada';
 
   -- T4 volta outro dia: reaproveita cadastro, nome não muda, empresa atualiza
-  r := public.registrar_entrada_externo('prestador','Outro Nome','cpf','52998224725','Nova Empresa');
+  r := public.registrar_entrada_externo('prestador','Outro Nome','cpf','52998224725','Nova Empresa', p_documento_conferido => true);
   assert not (r->>'pessoa_nova')::boolean and r->>'nome' = 'Maria Souza', 'T4 ' || r;
   select count(*) into n from public.pessoas where empresa = 'Nova Empresa';
   assert n = 1, 'T4 empresa';
   raise notice 'OK  T4 reaproveitou cadastro';
 
   -- T5 validações
-  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('visitante','Fulano','cpf','111.111.111-11')$q$, 'CPF inválido');
-  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('funcionario','Fulano','cpf','11144477735')$q$, 'cadastrados pelo RH');
-  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('visitante','Fu','cpf','11144477735')$q$, 'nome completo');
-  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('visitante','Fulano Tal','rg','1-2')$q$, 'Documento inválido');
-  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('visitante','Fulano Tal','rg','12.345.678-x', null, '10000000-0000-0000-0000-000000000002')$q$, 'Setor de destino inválido');
+  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('visitante','Fulano','cpf','111.111.111-11', p_documento_conferido => true)$q$, 'CPF inválido');
+  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('funcionario','Fulano','cpf','11144477735', p_documento_conferido => true)$q$, 'cadastrados pelo RH');
+  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('visitante','Fu','cpf','11144477735', p_documento_conferido => true)$q$, 'nome completo');
+  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('visitante','Fulano Tal','rg','1-2', p_documento_conferido => true)$q$, 'Documento inválido');
+  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('visitante','Fulano Tal','rg','12.345.678-x', null, '10000000-0000-0000-0000-000000000002', p_documento_conferido => true)$q$, 'Setor de destino inválido');
   -- nada ficou gravado pelo erro de setor
   select count(*) into n from public.pessoas where documento_final = '678X';
   assert n = 0, 'T5 rollback falhou';
-  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('visitante','Fulano Tal','rg','12345678', null, null, null, repeat('x', 301))$q$, 'mov_textos_tamanho');
+  perform pg_temp.espera_erro($q$select public.registrar_entrada_externo('visitante','Fulano Tal','rg','12345678', null, null, null, repeat('x', 301), p_documento_conferido => true)$q$, 'mov_textos_tamanho');
 
   -- T6 funcionário: entrada manual, repetida bloqueada
   r := public.registrar_entrada('20000000-0000-0000-0000-000000000001');

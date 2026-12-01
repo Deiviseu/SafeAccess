@@ -20,16 +20,69 @@ const td = (...kids) => filhos(el('td'), ...kids);
 const badge = (tipo, txt) => el('span', 'badge ' + tipo, txt);
 
 const TIPOS_PESSOA = { funcionario: 'Funcionário', visitante: 'Visitante', prestador: 'Prestador de serviço', fornecedor: 'Fornecedor', outro: 'Outro' };
-const PERFIS = { admin: 'Administrador', rh: 'RH', porteiro: 'Porteiro' };
+const PERFIS = { admin: 'Administrador', rh: 'RH', porteiro: 'Porteiro', terminal: 'Terminal (só leitura do QR)' };
+const OPERADORES = ['admin', 'rh', 'porteiro'];
 const METODOS = { qr: 'QR Code', manual: 'Manual' };
+const PRESENCA_TEXTO = { no_horario: 'No horário', atrasado: 'Chegou atrasado (dentro da tolerância)', fora_limite: 'Fora do horário limite' };
 
-const fmtDataHora = d => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
-const fmtHora = d => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+// ---------------------------------------------------------------------
+// Hora oficial: a do SERVIDOR, no fuso de Brasília. O relógio do
+// computador da portaria pode estar errado; aqui só usamos a diferença
+// medida ao abrir a tela (e a cada 10 min).
+// ---------------------------------------------------------------------
+const FUSO = 'America/Sao_Paulo';
+const Relogio = {
+  diferencaMs: 0,
+  agora() { return new Date(Date.now() + this.diferencaMs); },
+  async sincronizar() {
+    const antes = Date.now();
+    const r = await API.agoraServidor();
+    const depois = Date.now();
+    // metade do tempo de ida e volta: estimativa do atraso da rede
+    this.diferencaMs = new Date(r.agora).getTime() - (antes + (depois - antes) / 2);
+  },
+};
 
-function horasDesde(d) { return (Date.now() - new Date(d).getTime()) / 3600000; }
+const fmtDataHora = d => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: FUSO }) : '—');
+const fmtHora = d => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: FUSO });
+const fmtHoraSeg = d => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: FUSO });
+const fmtData = d => new Date(d).toLocaleDateString('pt-BR', { timeZone: FUSO });
+
+// Partes da data/hora em Brasília
+function partesBrasilia(d) {
+  const p = {};
+  for (const { type, value } of new Intl.DateTimeFormat('en-US', {
+    timeZone: FUSO, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(d)) p[type] = value;
+  return p;
+}
+
+// "2026-11-30" → instante da meia-noite em Brasília (independe do fuso do PC)
+function inicioDoDiaBrasilia(iso) {
+  const [a, m, d] = iso.split('-').map(Number);
+  const utc = Date.UTC(a, m - 1, d);
+  const p = partesBrasilia(new Date(utc));
+  const comoUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  return new Date(utc - (comoUtc - utc));
+}
+
+// Data ISO "AAAA-MM-DD" em Brasília
+function isoBrasilia(d) {
+  const p = partesBrasilia(d);
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+// Soma dias a uma data ISO, sem depender do fuso do computador
+function somarDias(iso, dias) {
+  const [a, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
+}
+
+function horasDesde(d) { return (Relogio.agora().getTime() - new Date(d).getTime()) / 3600000; }
 
 function tempoDesde(d) {
-  const min = Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 60000));
+  const min = Math.max(0, Math.floor((Relogio.agora().getTime() - new Date(d).getTime()) / 60000));
   if (min < 1) return 'agora';
   if (min < 60) return `há ${min} min`;
   const h = Math.floor(min / 60);
@@ -77,12 +130,17 @@ function mascararCpf(v) {
 // Estrutura da página, sessão e avisos
 // ---------------------------------------------------------------------
 const PAGINAS = {
-  leitor: { titulo: 'Portaria', desc: 'Leitura do QR Code, registro manual e pessoas dentro da empresa.', href: 'leitor.html' },
-  visitante: { titulo: 'Registrar Visitante', desc: 'Cadastre visitantes, prestadores e fornecedores e registre a entrada.', href: 'visitante.html' },
-  logs: { titulo: 'Histórico de Acessos', desc: 'Consulte, filtre e exporte as movimentações da portaria.', href: 'logs.html' },
+  leitor: { titulo: 'Portaria', desc: 'Leitura do QR Code, registro manual e pessoas dentro da empresa.', href: 'leitor.html', perfis: OPERADORES },
+  visitante: { titulo: 'Registrar Visitante', desc: 'Cadastre visitantes, prestadores e fornecedores e registre a entrada.', href: 'visitante.html', perfis: OPERADORES },
+  logs: { titulo: 'Histórico de Acessos', desc: 'Consulte, filtre e exporte as movimentações da portaria.', href: 'logs.html', perfis: OPERADORES },
+  presenca: { titulo: 'Presença', desc: 'Chegadas da semana, alertas, horário de entrada, feriados e ausências.', href: 'presenca.html', perfis: ['admin', 'rh'] },
   funcionarios: { titulo: 'Funcionários', desc: 'Cadastre funcionários e libere o acesso pelo app do celular.', href: 'funcionarios.html', perfis: ['admin', 'rh'] },
   usuarios: { titulo: 'Operadores', desc: 'Gerencie quem acessa o sistema e com qual perfil.', href: 'usuarios.html', perfis: ['admin'] },
+  terminal: { titulo: 'Terminal de acesso', desc: 'Aproxime o QR Code do celular da câmera.', href: 'terminal.html', perfis: ['terminal'] },
 };
+
+// Página inicial de cada perfil
+const paginaInicial = perfil => (perfil === 'terminal' ? PAGINAS.terminal.href : PAGINAS.leitor.href);
 
 function marca() {
   const brand = el('div', 'brand');
@@ -175,12 +233,16 @@ async function iniciarPagina(pagina, init) {
       irParaLogin('Seu usuário não tem acesso ao sistema da portaria.', pagina);
       return;
     }
+    const cfg = PAGINAS[pagina];
+    // O terminal só tem a tela do QR; nenhuma outra tela abre para ele
+    if (op.perfil === 'terminal' && pagina !== 'terminal') { location.replace(PAGINAS.terminal.href); return; }
+    await Relogio.sincronizar();
+    setInterval(() => { Relogio.sincronizar().catch(() => {}); }, 10 * 60 * 1000);
     montarShell(pagina, op);
     API.aoSair(() => { if (!saindoPorClique) irParaLogin('Sua sessão foi encerrada.', pagina); });
-    const cfg = PAGINAS[pagina];
     if (cfg.perfis && !cfg.perfis.includes(op.perfil)) {
       const c = el('section', 'card');
-      c.append(el('h2', null, 'Acesso restrito'), el('p', 'muted', 'Esta tela é exclusiva para administradores.'));
+      c.append(el('h2', null, 'Acesso restrito'), el('p', 'muted', 'Esta tela não está disponível para o seu perfil.'));
       main.replaceChildren(c);
       main.hidden = false;
       return;
@@ -275,7 +337,7 @@ function baixarCsv(nomeArquivo, linhas) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+// Hoje em Brasília, pela hora do servidor
 function hojeIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return isoBrasilia(Relogio.agora());
 }

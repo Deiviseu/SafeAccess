@@ -31,7 +31,8 @@ const CHAVE_PUBLICA = chave('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY');
 const CHAVE_SECRETA = chave('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY');
 const ORIGENS = (Deno.env.get('ORIGENS_PERMITIDAS') ?? '').split(',').map(s => s.trim()).filter(Boolean);
 
-const PERFIS = ['admin', 'rh', 'porteiro'];
+// terminal = computador que só lê o QR (sem acesso a pessoas, histórico e relatórios)
+const PERFIS = ['admin', 'rh', 'porteiro', 'terminal'];
 const DOMINIO_FUNCIONARIOS = '@funcionarios.sacchelli.com.br'; // reservado ao app do funcionário
 const SEM_SESSAO = { persistSession: false, autoRefreshToken: false };
 

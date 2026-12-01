@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Terminal de acesso · SafeAccess Sacchelli</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="terminal">
+<div class="shell"><aside class="side" id="side"></aside><div class="conteudo"><header class="top" id="top"></header>
+<main id="main" hidden>
+<div class="terminal">
+  <section class="card">
+    <div class="card-head"><h2>Aproxime o QR Code do celular</h2><button class="btn btn-sm" id="cam-btn" type="button" hidden>Ativar câmera</button></div>
+    <div class="cam">
+      <span class="live" id="live" hidden>AO VIVO</span>
+      <video id="video" muted playsinline></video>
+      <div class="frame" aria-hidden="true"></div>
+      <span id="placeholder">Câmera desligada</span>
+    </div>
+    <p id="cam-status" class="muted" role="status">Iniciando leitor…</p>
+  </section>
+
+  <div class="stack">
+    <section class="card relogio" aria-label="Hora oficial do sistema">
+      <strong id="hora">--:--:--</strong>
+      <span id="data">&nbsp;</span>
+    </section>
+    <div id="espera" class="espera">Abra o app SafeAccess, confirme com o Face ID e mostre o QR Code para a câmera.</div>
+    <div id="resultado" class="resultado" role="alert" hidden></div>
+  </div>
+</div>
+</main></div></div>
+<script src="vendor/supabase.js"></script>
+<script src="vendor/jsQR.js"></script>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/comum.js"></script>
+<script src="js/leitor-qr.js"></script>
+<script src="js/terminal.js"></script>
+</body>
+</html>

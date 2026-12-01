@@ -1,0 +1,299 @@
+// =====================================================
+// SafeAccess Sacchelli — Modelo do banco de dados
+// Cole este conteúdo em https://dbdiagram.io/d
+// Fonte: migrations 01 a 07 (supabase/migrations)
+// =====================================================
+
+Project SafeAccess_Sacchelli {
+  database_type: 'PostgreSQL'
+  Note: 'Sistema de controle de portaria - Aços F Sacchelli (Supabase)'
+}
+
+// ---------- Tipos (enums) ----------
+Enum perfil_usuario {
+  admin
+  rh
+  porteiro
+  terminal [note: '06: computador que só lê o QR']
+}
+
+Enum tipo_pessoa {
+  funcionario
+  visitante
+  prestador
+  fornecedor
+  outro
+}
+
+Enum tipo_documento {
+  cpf
+  rg
+  cnh
+  passaporte
+  outro
+}
+
+Enum metodo_registro {
+  qr
+  manual
+}
+
+Enum status_chegada {
+  no_horario [note: 'verde: até a tolerância']
+  atrasado [note: 'laranja: até o limite']
+  fora_limite [note: 'vermelho: depois do limite']
+}
+
+Enum tipo_ausencia {
+  ferias
+  folga
+  afastamento
+  outro
+}
+
+Enum tipo_alerta {
+  fora_do_horario
+  liberacao_manual
+}
+
+// ---------- Supabase Auth (gerenciada pelo Supabase) ----------
+Table auth.users {
+  id uuid [pk]
+  email text [unique]
+  Note: 'Supabase Auth: operadores e terminal (e-mail) e funcionários (<matricula>@funcionarios.sacchelli.com.br)'
+}
+
+// ---------- Cadastros ----------
+Table setores {
+  id uuid [pk, default: `gen_random_uuid()`]
+  nome text [not null, unique, note: '2 a 80 caracteres']
+  ativo boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  Note: 'Setores da empresa: lotação do funcionário e destino das visitas'
+}
+
+Table usuarios_sistema {
+  id uuid [pk, ref: - auth.users.id, note: 'mesmo id do login']
+  nome text [not null]
+  perfil perfil_usuario [not null, default: 'porteiro']
+  ativo boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  Note: 'Operadores do web app da portaria (porteiro, RH, admin) e terminais de leitura do QR'
+}
+
+Table pessoas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tipo tipo_pessoa [not null]
+  nome text [not null]
+  documento_tipo tipo_documento
+  documento text [note: 'completo; NÃO pode ser lido pela API (LGPD)']
+  documento_final text [note: 'gerado: 4 últimos dígitos, para exibir mascarado']
+  empresa text [note: 'empresa de origem (externos)']
+  matricula text [note: 'obrigatória para funcionário']
+  setor_id uuid [ref: > setores.id]
+  auth_user_id uuid [unique, ref: - auth.users.id, note: 'login do funcionário no app (só tipo funcionario)']
+  ativo boolean [not null, default: true]
+  observacao text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (documento_tipo, documento) [unique, name: 'pessoas_documento_unico']
+    matricula [unique, name: 'pessoas_matricula_unica']
+    nome [type: gin, name: 'pessoas_nome_trgm']
+    tipo [name: 'pessoas_tipo']
+  }
+  Note: 'Todos que passam pela portaria: funcionários, visitantes, prestadores e fornecedores'
+}
+
+// ---------- Operação ----------
+Table movimentacoes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  pessoa_id uuid [not null, ref: > pessoas.id]
+  entrada_em timestamptz [not null, default: `now()`, note: 'sempre horário do servidor']
+  saida_em timestamptz [note: 'nulo = pessoa ainda está dentro']
+  setor_destino_id uuid [ref: > setores.id]
+  pessoa_visitada text
+  motivo text
+  metodo_entrada metodo_registro [not null, default: 'manual']
+  metodo_saida metodo_registro
+  entrada_registrada_por uuid [not null, ref: > usuarios_sistema.id]
+  saida_registrada_por uuid [ref: > usuarios_sistema.id]
+  observacao text
+  documento_conferido boolean [note: '07: externo só entra com documento com foto conferido']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    pessoa_id [unique, name: 'mov_uma_aberta_por_pessoa', note: 'parcial: WHERE saida_em IS NULL']
+    entrada_em [name: 'mov_entrada_em']
+    (pessoa_id, entrada_em) [name: 'mov_pessoa_historico']
+  }
+  Note: 'Uma linha por passagem: entrada e, depois, saída. Não pode ser apagada. Gravada só pelas funções.'
+}
+
+// ---------- Cartão do funcionário (QR + passkey) ----------
+Table credenciais_passkey {
+  id uuid [pk, default: `gen_random_uuid()`]
+  pessoa_id uuid [not null, ref: > pessoas.id]
+  credential_id text [not null, unique, note: 'base64url, gerado pelo celular']
+  public_key bytea [not null, note: 'só a chave pública; biometria fica no celular']
+  contador bigint [not null, default: 0, note: 'anti-clonagem (sign count)']
+  transports "text[]"
+  dispositivo text [note: 'apelido do aparelho']
+  created_at timestamptz [not null, default: `now()`]
+  ultimo_uso_em timestamptz
+  revogada_em timestamptz [note: 'preenchido = aparelho bloqueado']
+  Note: 'Celulares cadastrados de cada funcionário'
+}
+
+Table convites_passkey {
+  id uuid [pk, default: `gen_random_uuid()`]
+  pessoa_id uuid [not null, ref: > pessoas.id]
+  token_hash text [not null, unique, note: 'só o hash do convite']
+  expira_em timestamptz [not null, note: 'padrão: 24 horas']
+  usado_em timestamptz
+  criado_por uuid [not null, ref: > usuarios_sistema.id]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Link de uso único para o funcionário cadastrar o celular'
+}
+
+Table desafios_webauthn {
+  id uuid [pk, default: `gen_random_uuid()`]
+  pessoa_id uuid [ref: > pessoas.id]
+  challenge text [not null, unique]
+  finalidade text [not null, note: 'registro | autenticacao']
+  expira_em timestamptz [not null, note: 'padrão: 5 minutos']
+  usado_em timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Desafios temporários do login biométrico (uso interno)'
+}
+
+Table qr_tokens {
+  id uuid [pk, default: `gen_random_uuid()`]
+  pessoa_id uuid [not null, ref: > pessoas.id]
+  credencial_id uuid [not null, ref: > credenciais_passkey.id]
+  token_hash text [not null, unique, note: 'só o hash do token']
+  emitido_em timestamptz [not null, default: `now()`]
+  expira_em timestamptz [not null, note: 'padrão: 60 segundos']
+  usado_em timestamptz
+  lido_por uuid [ref: > usuarios_sistema.id]
+  movimentacao_id uuid [ref: > movimentacoes.id]
+  resultado text [note: '07: entrada | saida | fora_do_horario']
+  Note: 'QR do celular: vale 60 s e só pode ser lido uma vez'
+}
+
+// ---------- Presença (migration 07) ----------
+Table config_presenca {
+  id uuid [pk, default: `gen_random_uuid()`]
+  unica boolean [not null, unique, default: true, note: 'garante uma única linha']
+  hora_entrada time [note: 'nulo = não configurado: sem cores e sem bloqueio']
+  tolerancia_min int [not null, default: 5, note: 'verde']
+  limite_min int [not null, default: 15, note: 'laranja; depois disso, vermelho e bloqueio']
+  bloquear_fora_limite boolean [not null, default: true]
+  dias_semana "int[]" [not null, default: '{1,2,3,4,5}', note: 'ISO: 1 = segunda']
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [ref: > usuarios_sistema.id]
+  Note: 'Horário de entrada único da empresa. RH/admin alteram; vale para as próximas chegadas.'
+}
+
+Table feriados {
+  id uuid [pk, default: `gen_random_uuid()`]
+  data date [not null, unique]
+  descricao text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Dias sem expediente: sem bloqueio e bolinha cinza'
+}
+
+Table ausencias {
+  id uuid [pk, default: `gen_random_uuid()`]
+  pessoa_id uuid [not null, ref: > pessoas.id, note: 'só funcionário']
+  tipo tipo_ausencia [not null]
+  inicio date [not null]
+  fim date [not null, note: '>= inicio, no máximo 1 ano']
+  criado_por uuid [ref: > usuarios_sistema.id]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Férias, folga, afastamento. Sem campo de motivo de propósito (dado de saúde, LGPD).'
+}
+
+Table presencas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  pessoa_id uuid [not null, ref: > pessoas.id]
+  data date [not null, note: 'dia em Brasília']
+  primeira_leitura_em timestamptz [not null, note: 'hora do servidor da 1ª chegada ou tentativa']
+  hora_prevista time [not null, note: 'cópia da configuração da época']
+  tolerancia_min int [not null]
+  limite_min int [not null]
+  status status_chegada [not null]
+  bloqueada boolean [not null, default: false, note: 'entrada negada automaticamente']
+  tentativas int [not null, default: 1]
+  liberada_em timestamptz
+  liberada_por uuid [ref: > usuarios_sistema.id]
+  motivo_liberacao text [note: 'obrigatório na liberação (5 a 300)']
+  movimentacao_id uuid [ref: > movimentacoes.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (pessoa_id, data) [unique, name: 'presenca_um_por_dia']
+    data [name: 'presencas_data']
+  }
+  Note: 'Gravada só pelo banco (trigger). Imutável: só liberação, tentativas e ligação com a movimentação mudam.'
+}
+
+Table alertas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tipo tipo_alerta [not null]
+  pessoa_id uuid [ref: > pessoas.id]
+  presenca_id uuid [ref: > presencas.id]
+  mensagem text [not null]
+  criado_em timestamptz [not null, default: `now()`]
+  lido_em timestamptz
+  lido_por uuid [ref: > usuarios_sistema.id]
+  Note: 'Avisos ao RH em tempo real (Supabase Realtime). Porteiro vê; RH/admin marcam como lidos.'
+}
+
+// ---------- Auditoria ----------
+Table auditoria {
+  id bigint [pk, increment]
+  tabela text [not null]
+  registro_id uuid
+  acao text [not null, note: 'INSERT | UPDATE | DELETE']
+  dados_antes jsonb
+  dados_depois jsonb
+  usuario_id uuid [note: 'quem fez (auth.uid)']
+  papel text
+  ocorrido_em timestamptz [not null, default: `now()`]
+  Note: 'Gravada por triggers. Ninguém altera nem apaga. Sem FK de propósito.'
+}
+
+// ---------- Agrupamento visual ----------
+TableGroup cadastros {
+  setores
+  usuarios_sistema
+  pessoas
+}
+
+TableGroup operacao {
+  movimentacoes
+}
+
+TableGroup cartao_funcionario {
+  credenciais_passkey
+  convites_passkey
+  desafios_webauthn
+  qr_tokens
+}
+
+TableGroup presenca {
+  config_presenca
+  feriados
+  ausencias
+  presencas
+  alertas
+}
+
+TableGroup controle {
+  auditoria
+}

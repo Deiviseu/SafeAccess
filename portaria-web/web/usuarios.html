@@ -38,10 +38,12 @@
     <label>Nome completo<input name="nome" required maxlength="120" autocomplete="off"></label>
     <label>E-mail<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
     <label>Perfil
-      <select name="perfil"><option value="porteiro">Porteiro</option><option value="rh">RH</option><option value="admin">Administrador</option></select>
+      <select name="perfil"><option value="porteiro">Porteiro</option><option value="rh">RH</option><option value="admin">Administrador</option><option value="terminal">Terminal (só leitura do QR)</option></select>
     </label>
     <label>Senha inicial<input name="senha" type="password" required minlength="10" maxlength="72" autocomplete="new-password"></label>
-    <p class="muted">Mínimo de 10 caracteres. Entregue a senha pessoalmente ao operador.</p>
+    <p class="muted">Mínimo de 10 caracteres. Entregue a senha pessoalmente ao operador.
+      Para o computador que fica na entrada lendo o QR, crie um login com o perfil <strong>Terminal</strong>
+      (ex.: terminal.portaria@sacchelli.com.br): ele só abre a tela de leitura.</p>
     <p class="msg" id="msg-novo" role="alert"></p>
     <div class="actions"><button class="btn" type="button" data-fechar>Cancelar</button><button class="btn btn-primary" type="submit">Criar operador</button></div>
   </form>
@@ -52,7 +54,7 @@
     <h2 id="dlg-editar-t">Editar operador</h2>
     <div><strong id="ed-nome"></strong><div class="muted" id="ed-email"></div></div>
     <label>Perfil
-      <select name="perfil" id="ed-perfil"><option value="porteiro">Porteiro</option><option value="rh">RH</option><option value="admin">Administrador</option></select>
+      <select name="perfil" id="ed-perfil"><option value="porteiro">Porteiro</option><option value="rh">RH</option><option value="admin">Administrador</option><option value="terminal">Terminal (só leitura do QR)</option></select>
     </label>
     <label class="check"><input type="checkbox" name="ativo" id="ed-ativo"> Acesso ativo</label>
     <p class="muted">Operador inativo não consegue usar o sistema. O histórico dele é mantido.</p>

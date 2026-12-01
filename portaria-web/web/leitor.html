@@ -17,6 +17,7 @@
   <div class="card stat"><span class="muted">Visitantes e terceiros dentro</span><strong id="s-externos">–</strong></div>
   <div class="card stat"><span class="muted">Entradas hoje</span><strong id="s-entradas">–</strong></div>
   <div class="card stat" id="s-12h-card"><span class="muted">Dentro há mais de 12 h</span><strong id="s-12h">–</strong></div>
+  <div class="card stat" id="s-bloq-card"><span class="muted">Fora do horário, aguardando liberação</span><strong id="s-bloq">–</strong></div>
 </section>
 
 <div class="cols">
@@ -52,6 +53,21 @@
 </section>
 
 </main></div></div>
+
+<dialog id="dlg-liberar" aria-labelledby="lib-titulo">
+  <form method="dialog" id="form-liberar" novalidate>
+    <h2 id="lib-titulo">Liberar entrada fora do horário</h2>
+    <p class="muted" id="lib-quem"></p>
+    <label>Motivo da liberação
+      <textarea name="motivo" id="lib-motivo" rows="3" maxlength="300" placeholder="Ex.: RH autorizou por telefone; ônibus atrasou"></textarea></label>
+    <p class="note">Fica registrado quem liberou, quando e o motivo. O RH recebe um alerta.</p>
+    <p class="msg" id="lib-msg" role="alert"></p>
+    <div class="actions">
+      <button class="btn" type="button" id="lib-cancelar">Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="lib-ok">Liberar entrada</button>
+    </div>
+  </form>
+</dialog>
 <script src="vendor/supabase.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="js/config.js"></script>

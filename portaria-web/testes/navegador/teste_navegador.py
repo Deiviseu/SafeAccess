@@ -29,7 +29,8 @@ def abrir(p, video=None):
                         locale='pt-BR', timezone_id='America/Sao_Paulo')
     pg = ctx.new_page()
     def console(m):
-        if m.type in ('error', 'warning') and 'Failed to load resource' not in m.text:
+        # o servidor de teste não simula o Realtime (websocket dos alertas)
+        if m.type in ('error', 'warning') and 'Failed to load resource' not in m.text and 'realtime/v1/websocket' not in m.text:
             erros.append(f'console.{m.type}: {m.text}')
     pg.on('console', console)
     pg.on('pageerror', lambda e: erros.append(f'pageerror: {e}'))
@@ -101,6 +102,7 @@ with sync_playwright() as p:
     assert pg.locator('#setor option', has_text='Setor Antigo').count() == 0
     pg.fill('input[name=visitada]', 'Carlos')
     pg.fill('input[name=motivo]', 'Manutenção do compressor')
+    pg.check('#conferido')  # migration 07: documento com foto conferido
     pg.click('#enviar')
     expect(pg.locator('#msg')).to_contain_text('Entrada de Maria Souza registrada')
     expect(pg.locator('#msg')).to_contain_text('Cadastro criado')
@@ -120,6 +122,7 @@ with sync_playwright() as p:
     expect(pg.locator('#doc-info')).to_have_text('CPF inválido. Confira os números.')
     expect(pg.locator('#nome')).to_have_value('')
     pg.fill('#nome', 'Fulano de Tal')
+    pg.check('#conferido')  # migration 07: documento com foto conferido
     pg.click('#enviar')
     expect(pg.locator('#msg')).to_have_text('Informe um CPF válido.')
     ok('CPF inválido é barrado antes de ir ao servidor')
@@ -144,6 +147,7 @@ with sync_playwright() as p:
     expect(pg.locator('#doc')).to_have_value('•••4725')
     expect(pg.locator('#nome')).to_have_value('Maria Souza')
     pg.fill('input[name=motivo]', 'Retorno da manutenção')
+    pg.check('#conferido')  # migration 07: documento com foto conferido
     pg.click('#enviar')
     expect(pg.locator('#msg')).to_contain_text('Entrada de Maria Souza registrada')
     ok('visitante conhecido: entra a partir da busca, sem redigitar o documento')

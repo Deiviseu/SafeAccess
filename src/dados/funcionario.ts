@@ -41,11 +41,16 @@ export async function carregarFuncionario(): Promise<Funcionario | null> {
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const METODOS: Record<string, string> = { qr: 'QR Code', manual: 'Manual' }
 
-// "2026-11-18T10:42:00Z" → "18 nov 2026 · 07:42" (no fuso do celular)
+// Horários sempre em Brasília (o banco grava a hora do servidor, em UTC)
+const FUSO = 'America/Sao_Paulo'
+
+// "2026-11-18T10:42:00Z" → "18 nov 2026 · 07:42" (horário de Brasília)
 export function formatarDataHora(iso: string) {
-  const d = new Date(iso)
-  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-  return `${String(d.getDate()).padStart(2, '0')} ${MESES[d.getMonth()]} ${d.getFullYear()} · ${hora}`
+  const p: Record<string, string> = {}
+  for (const { type, value } of new Intl.DateTimeFormat('en-US', {
+    timeZone: FUSO, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).formatToParts(new Date(iso))) p[type] = value
+  return `${p.day} ${MESES[Number(p.month) - 1]} ${p.year} · ${p.hour}:${p.minute}`
 }
 
 // Últimas entradas e saídas, da mais recente para a mais antiga
@@ -91,10 +96,12 @@ export async function buscarSituacao(pessoaId: string): Promise<Situacao> {
 }
 
 // "2026-11-18T10:42:00Z" → "07:42" (hoje) ou "18 nov 2026 · 07:42" (outro dia)
+// Sempre no horário de Brasília, qualquer que seja o fuso do celular
 export function formatarDesde(iso: string) {
   const d = new Date(iso)
-  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-  return d.toDateString() === new Date().toDateString() ? hora : formatarDataHora(iso)
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: FUSO })
+  const dia = (x: Date) => x.toLocaleDateString('pt-BR', { timeZone: FUSO })
+  return dia(d) === dia(new Date()) ? hora : formatarDataHora(iso)
 }
 
 // ---------------------------------------------------------------------
@@ -103,16 +110,20 @@ export function formatarDesde(iso: string) {
 // Se a entrada foi criada DEPOIS que o QR foi emitido, foi uma entrada;
 // se já existia, aquela leitura registrou a saída.
 // ---------------------------------------------------------------------
-export type LeituraQr = { tipo: 'entrada' | 'saida'; quando: string }
+export type LeituraQr = { tipo: 'entrada' | 'saida' | 'fora_do_horario'; quando: string }
 
 export async function verificarLeituraDoQr(qrTokenId: string): Promise<LeituraQr | null> {
   const { data: qr, error } = await supabase
     .from('qr_tokens')
-    .select('emitido_em, usado_em, movimentacao_id')
+    .select('emitido_em, usado_em, movimentacao_id, resultado')
     .eq('id', qrTokenId)
     .maybeSingle()
   if (error) throw error
-  if (!qr?.usado_em || !qr.movimentacao_id) return null
+  if (!qr?.usado_em) return null
+  // Desde a migration 07 o banco grava o resultado da leitura
+  // (entrada, saída ou fora do horário: neste caso não há movimentação)
+  if (qr.resultado) return { tipo: qr.resultado as LeituraQr['tipo'], quando: qr.usado_em }
+  if (!qr.movimentacao_id) return null
 
   const { data: mov, error: erroMov } = await supabase
     .from('movimentacoes')

@@ -60,7 +60,10 @@ export function QrCode({ funcionario }: { funcionario: Funcionario }) {
     const intervalo = setInterval(async () => {
       try {
         const leitura = await verificarLeituraDoQr(qr.qr_token_id)
-        if (ativo && leitura) navegar('/acesso/autorizado', { replace: true, state: leitura })
+        if (ativo && leitura) {
+          const destino = leitura.tipo === 'fora_do_horario' ? '/acesso/recusado' : '/acesso/autorizado'
+          navegar(destino, { replace: true, state: leitura })
+        }
       } catch {
         /* sem conexão por um instante: tenta de novo em 2 s */
       }

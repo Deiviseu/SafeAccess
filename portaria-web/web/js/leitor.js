@@ -4,13 +4,55 @@ iniciarPagina('leitor', async () => {
   let dentro = [], resTimer;
 
   // ---------------- Resultado em destaque ----------------
-  function mostrarResultado({ ok, titulo, nome, detalhe }) {
+  function mostrarResultado({ ok, titulo, nome, detalhe, acao }) {
     res.className = 'resultado ' + (ok ? 'ok' : 'bad');
-    filhos(res, el('strong', 'res-titulo', titulo), nome && el('div', 'res-nome', nome), detalhe && el('div', 'muted', detalhe));
+    filhos(res, el('strong', 'res-titulo', titulo), nome && el('div', 'res-nome', nome), detalhe && el('div', 'muted', detalhe),
+      acao && filhos(el('div', 'res-acao'), acao));
     res.hidden = false;
     clearTimeout(resTimer);
-    resTimer = setTimeout(() => { res.hidden = true; }, 10000);
+    resTimer = setTimeout(() => { res.hidden = true; }, acao ? 60000 : 10000);
   }
+
+  // ---------------- Liberação fora do horário (motivo obrigatório) ----------------
+  const dlg = $('#dlg-liberar'), libMsg = $('#lib-msg');
+  let liberando = null;
+
+  function pedirLiberacao(pessoaId, nome) {
+    liberando = { pessoaId, nome };
+    $('#lib-quem').textContent = `${nome} passou do horário limite de entrada.`;
+    $('#lib-motivo').value = '';
+    libMsg.textContent = '';
+    dlg.showModal();
+    $('#lib-motivo').focus();
+  }
+
+  const botaoLiberar = (pessoaId, nome) => {
+    const b = el('button', 'btn btn-sm btn-yellow', 'Liberar entrada');
+    b.type = 'button';
+    b.addEventListener('click', () => pedirLiberacao(pessoaId, nome));
+    return b;
+  };
+
+  $('#lib-cancelar').addEventListener('click', () => dlg.close());
+  $('#form-liberar').addEventListener('submit', async e => {
+    e.preventDefault();
+    const motivo = $('#lib-motivo').value.trim();
+    if (motivo.length < 5) { libMsg.textContent = 'Descreva o motivo (mínimo 5 caracteres).'; $('#lib-motivo').focus(); return; }
+    $('#lib-ok').disabled = true;
+    try {
+      const r = await API.liberarEntrada(liberando.pessoaId, motivo);
+      dlg.close();
+      mostrarResultado({ ok: true, titulo: 'ENTRADA LIBERADA', nome: r.nome, detalhe: 'Às ' + fmtHora(r.em) + ' · fora do horário, com motivo registrado' });
+      await aposRegistro();
+    } catch (err) {
+      libMsg.textContent = err.message;
+      if (err.codigo === 'sessao') tratarErro(err);
+    } finally {
+      $('#lib-ok').disabled = false;
+    }
+  });
+
+  const ehBloqueio = e => e && /Liberar entrada/.test(e.message || '');
 
   // ---------------- Painel: números e lista de quem está dentro ----------------
   async function atualizarPainel() {
@@ -20,6 +62,8 @@ iniciarPagina('leitor', async () => {
     $('#s-entradas').textContent = r.entradas_hoje;
     $('#s-12h').textContent = r.dentro_mais_12h;
     $('#s-12h-card').classList.toggle('alerta', r.dentro_mais_12h > 0);
+    $('#s-bloq').textContent = r.bloqueados_hoje ?? 0;
+    $('#s-bloq-card').classList.toggle('alerta', r.bloqueados_hoje > 0);
     dentro = lista;
     desenharDentro();
   }
@@ -74,11 +118,21 @@ iniciarPagina('leitor', async () => {
     } else if (p.movimentacao_id) {
       acoes.append(badge('ok', 'Dentro desde ' + fmtHora(p.entrada_em)), botaoSaida(p.movimentacao_id));
     } else if (p.tipo === 'funcionario') {
-      acoes.append(botaoAcao('Registrar entrada', async () => {
-        const r = await API.registrarEntrada(p.pessoa_id);
-        mostrarResultado({ ok: true, titulo: 'ENTRADA REGISTRADA', nome: r.nome, detalhe: 'Às ' + fmtHora(r.em) + ' (manual)' });
-        await aposRegistro();
-      }));
+      const b = el('button', 'btn btn-sm btn-primary', 'Registrar entrada');
+      b.type = 'button';
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        try {
+          const r = await API.registrarEntrada(p.pessoa_id);
+          mostrarResultado({ ok: true, titulo: 'ENTRADA REGISTRADA', nome: r.nome,
+            detalhe: juntar('Às ' + fmtHora(r.em) + ' (manual)', r.presenca && PRESENCA_TEXTO[r.presenca]) });
+          await aposRegistro();
+        } catch (e) {
+          if (ehBloqueio(e)) pedirLiberacao(p.pessoa_id, p.nome);
+          else tratarErro(e);
+        } finally { b.disabled = false; }
+      });
+      acoes.append(b);
     } else {
       // visitante conhecido: abre o formulário para informar destino e motivo
       const a = el('a', 'btn btn-sm btn-primary', 'Registrar entrada');
@@ -127,7 +181,14 @@ iniciarPagina('leitor', async () => {
           ok: true,
           titulo: r.tipo === 'saida' ? 'SAÍDA REGISTRADA' : 'ENTRADA AUTORIZADA',
           nome: p.nome,
-          detalhe: juntar(p.matricula && 'Matrícula ' + p.matricula, p.setor),
+          detalhe: juntar(p.matricula && 'Matrícula ' + p.matricula, p.setor, r.presenca && PRESENCA_TEXTO[r.presenca]),
+        });
+      } else if (r.status === 'fora_do_horario') {
+        const p = r.pessoa || {};
+        mostrarResultado({
+          ok: false, titulo: 'FORA DO HORÁRIO', nome: p.nome,
+          detalhe: 'Chegou às ' + fmtHora(r.chegada_em) + ', depois do limite. Entrada bloqueada e RH avisado.',
+          acao: r.pessoa_id && botaoLiberar(r.pessoa_id, p.nome),
         });
       } else {
         mostrarResultado({ ok: false, titulo: 'ACESSO NEGADO', detalhe: r.mensagem || 'QR Code inválido.' });
@@ -167,6 +228,12 @@ iniciarPagina('leitor', async () => {
   }
   $('#cam-btn').addEventListener('click', ligarCamera);
   window.addEventListener('pagehide', () => leitor.parar());
+
+  // ---------------- Alertas em tempo real (ex.: QR lido no terminal fora do horário) ----------------
+  API.aoNovoAlerta(a => {
+    avisar(a.mensagem, 'alerta');
+    atualizarPainel().catch(tratarErro);
+  });
 
   // ---------------- Início ----------------
   await atualizarPainel();

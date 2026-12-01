@@ -13,6 +13,8 @@ const SEGREDO = 'segredo-de-teste-com-pelo-menos-32-caracteres';
 const PORTA = 8787;
 const RAIZ = process.argv[2];
 const FUNCOES = { 'admin-criar-operador': 'http://127.0.0.1:8000', 'rh-acesso-funcionario': 'http://127.0.0.1:8001', 'app-passkey': 'http://127.0.0.1:8002' };
+// date volta como texto "AAAA-MM-DD", igual ao PostgREST
+pg.types.setTypeParser(1082, v => v);
 const pool = new pg.Pool({ host: '/tmp', port: 5433, user: 'postgres', database: 'safeaccess' });
 
 export const ANON = jwt.sign({ role: 'anon', iss: 'teste' }, SEGREDO);
@@ -90,6 +92,24 @@ function dividirOr(s) { // respeita aspas
   return partes;
 }
 
+// select=a,b,rel(c,d): "rel" vira um objeto, pela chave <rel no singular>_id (só um nível)
+function selecionar(v, tabela) {
+  const itens = []; let atual = '', nivel = 0;
+  for (const ch of v) {
+    if (ch === '(') nivel++;
+    if (ch === ')') nivel--;
+    if (ch === ',' && !nivel) { itens.push(atual); atual = ''; } else atual += ch;
+  }
+  itens.push(atual);
+  return itens.map(it => {
+    const m = it.match(/^([a-z_]+)\(([a-z_,]+)\)$/);
+    if (!m) return ident(it);
+    const rel = m[1], fk = rel.replace(/s$/, '') + '_id';
+    const cols = m[2].split(',').map(ident).join(', ');
+    return `(select row_to_json(x) from (select ${cols} from public.${ident(rel)} r where r.id = ${ident(tabela)}.${ident(fk)}) x) as ${ident(rel)}`;
+  }).join(', ');
+}
+
 async function rest(req, res, url, claims) {
   const partes = url.pathname.replace('/rest/v1/', '').split('/');
   const corpoTxt = await lerCorpo(req);
@@ -112,7 +132,7 @@ async function rest(req, res, url, claims) {
     let colunas = '*', ordem = [], limite = null, offset = null;
     for (const [k, v] of url.searchParams) {
       if (k === 'columns') continue;
-      else if (k === 'select') colunas = v.split(',').map(ident).join(', ');
+      else if (k === 'select') colunas = selecionar(v, partes[0]);
       else if (k === 'order') ordem = v.split(',').map(o => { const [c, d] = o.split('.'); return `${ident(c)} ${d === 'desc' ? 'desc' : 'asc'}`; });
       else if (k === 'limit') limite = Number(v);
       else if (k === 'offset') offset = Number(v);
@@ -150,6 +170,11 @@ async function rest(req, res, url, claims) {
       const r = await comoUsuario(claims, c => c.query(sql, ks.map(k => corpo[k])));
       if (!sel) return enviar(res, 201, undefined);
       return enviar(res, 201, /vnd\.pgrst\.object/.test(req.headers.accept || '') ? r.rows[0] : r.rows);
+    }
+    if (req.method === 'DELETE') {
+      const ret = url.searchParams.get('select') ? ' returning ' + colunas : ' returning 1';
+      const r = await comoUsuario(claims, c => c.query(`with d as (delete from public.${tabela}${w}${ret}) select * from d`, params));
+      return enviar(res, 200, r.rows);
     }
     enviar(res, 405, { message: 'método não suportado' });
   } catch (e) { erroPg(res, e, claims); }
@@ -262,5 +287,5 @@ http.createServer(async (req, res) => {
 }).listen(PORTA, '127.0.0.1', () => console.log('servidor de teste em http://127.0.0.1:' + PORTA));
 
 // senhas dos usuários de teste
-for (const e of ['admin@sacchelli.com.br', 'porteiro@sacchelli.com.br', 'rh@sacchelli.com.br', '024681@funcionarios.sacchelli.com.br', 'inativo@sacchelli.com.br']) senhas.set(e, 'senha-teste-123');
+for (const e of ['admin@sacchelli.com.br', 'porteiro@sacchelli.com.br', 'rh@sacchelli.com.br', '024681@funcionarios.sacchelli.com.br', 'inativo@sacchelli.com.br', 'terminal@sacchelli.com.br']) senhas.set(e, 'senha-teste-123');
 fs.writeFileSync(new URL('./chaves.json', import.meta.url), JSON.stringify({ anon: ANON, service: SERVICE }));

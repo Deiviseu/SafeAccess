@@ -1,17 +1,22 @@
-/* Login dos operadores (porteiro, RH, admin) pelo Supabase Auth. */
+/* Login dos operadores (porteiro, RH, admin) e do terminal pelo Supabase Auth. */
 (async () => {
   if (!API.configurado) { telaSemConfiguracao(); return; }
   $('#marca').replaceWith(marca());
 
   const params = new URLSearchParams(location.search);
   const pedida = params.get('volta');
-  const volta = Object.hasOwn(PAGINAS, pedida || '') ? PAGINAS[pedida].href : PAGINAS.leitor.href;
+  // Volta para a tela pedida, se o perfil puder abri-la; senão, a tela inicial do perfil
+  const destino = op => {
+    const cfg = Object.hasOwn(PAGINAS, pedida || '') ? PAGINAS[pedida] : null;
+    return cfg && (!cfg.perfis || cfg.perfis.includes(op.perfil)) ? cfg.href : paginaInicial(op.perfil);
+  };
   const msg = $('#msg');
   if (params.get('msg')) { msg.textContent = params.get('msg'); msg.className = 'msg muted'; }
 
   // Já está logado? Vai direto para o sistema.
   try {
-    if (await API.sessao() && await API.operadorAtual()) { location.replace(volta); return; }
+    const op = await API.sessao() && await API.operadorAtual();
+    if (op) { location.replace(destino(op)); return; }
   } catch { /* segue para o login */ }
 
   const form = $('#form'), botao = $('#entrar');
@@ -26,8 +31,8 @@
     msg.textContent = '';
     msg.className = 'msg';
     try {
-      await API.entrar(email, senha);
-      location.replace(volta);
+      const op = await API.entrar(email, senha);
+      location.replace(destino(op));
     } catch (err) {
       msg.textContent = err.message;
       form.senha.value = '';

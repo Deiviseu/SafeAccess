@@ -30,6 +30,10 @@
     pessoas_matricula_unica: 'Já existe um funcionário com esta matrícula.',
     pessoas_matricula_formato: 'Matrícula inválida: use só letras, números, ponto, hífen ou sublinhado (até 30).',
     pessoas_func_matricula: 'Informe a matrícula do funcionário.',
+    feriados_data_key: 'Já existe um feriado nessa data.',
+    ausencia_periodo: 'Período inválido: a data final deve ser depois da inicial (máximo de 1 ano).',
+    cfg_limite_apos_tolerancia: 'O limite deve ser maior ou igual à tolerância.',
+    cfg_dias_validos: 'Marque pelo menos um dia de trabalho.',
   };
 
   function traduzir(error) {
@@ -60,11 +64,6 @@
     return resposta.data;
   }
 
-  // "2026-11-17" → meia-noite no fuso do computador
-  function inicioDoDia(iso) {
-    const [a, m, d] = iso.split('-').map(Number);
-    return new Date(a, m - 1, d);
-  }
 
   // Termo usado dentro de um filtro "or" do PostgREST: tira os caracteres
   // reservados da sintaxe (, . : ( ) ") e os curingas do ilike (% * _ \)
@@ -75,12 +74,9 @@
   function aplicarFiltros(q, f = {}) {
     const t = limparTermo(f.termo);
     if (t) q = q.or(`nome.ilike.%${t}%,empresa.ilike.%${t}%,matricula.ilike.%${t}%`);
-    if (f.de) q = q.gte('entrada_em', inicioDoDia(f.de).toISOString());
-    if (f.ate) {
-      const fim = inicioDoDia(f.ate);
-      fim.setDate(fim.getDate() + 1);
-      q = q.lt('entrada_em', fim.toISOString());
-    }
+    // datas do filtro = dias em Brasília, qualquer que seja o fuso do computador
+    if (f.de) q = q.gte('entrada_em', inicioDoDiaBrasilia(f.de).toISOString());
+    if (f.ate) q = q.lt('entrada_em', inicioDoDiaBrasilia(somarDias(f.ate, 1)).toISOString());
     if (f.tipo) q = q.eq('tipo', f.tipo);
     if (f.situacao === 'dentro') q = q.is('saida_em', null);
     if (f.situacao === 'saiu') q = q.not('saida_em', 'is', null);
@@ -133,8 +129,14 @@
       return op && op.ativo ? { ...op, email: data.user.email } : null;
     },
 
+    // ---------- hora oficial ----------
+    agoraServidor: () => exec(sb.rpc('agora_servidor')),
+
     // ---------- portaria ----------
     consumirQr: token => exec(sb.rpc('consumir_qr_token', { p_token: token })),
+
+    // Funcionário que passou do limite: porteiro/RH libera com motivo
+    liberarEntrada: (pessoaId, motivo) => exec(sb.rpc('liberar_entrada_funcionario', { p_pessoa_id: pessoaId, p_motivo: motivo })),
 
     buscarPessoas: termo => exec(sb.rpc('buscar_pessoas', { p_termo: termo, p_limite: 15 })),
 
@@ -144,6 +146,7 @@
       p_pessoa_visitada: extra.visitada || null,
       p_motivo: extra.motivo || null,
       p_observacao: extra.observacao || null,
+      p_documento_conferido: extra.documentoConferido === true,
     })),
 
     registrarSaida: movimentacaoId => exec(sb.rpc('registrar_saida', { p_movimentacao_id: movimentacaoId })),
@@ -158,6 +161,7 @@
       p_pessoa_visitada: v.visitada || null,
       p_motivo: v.motivo || null,
       p_observacao: v.observacao || null,
+      p_documento_conferido: v.documentoConferido === true,
     })),
 
     async pessoa(id) {
@@ -203,6 +207,49 @@
         if (bloco.length < 1000) break;
       }
       return todas;
+    },
+
+    // ---------- presença (RH/admin) ----------
+    espelhoSemana: (inicio, setorId, termo) => exec(sb.rpc('espelho_semana', {
+      p_inicio: inicio || null, p_setor_id: setorId || null, p_termo: termo || null,
+    })),
+
+    configPresenca: () => exec(sb.from('config_presenca')
+      .select('id,hora_entrada,tolerancia_min,limite_min,bloquear_fora_limite,dias_semana,updated_at').single()),
+
+    async salvarConfigPresenca(id, campos) {
+      const linhas = await exec(sb.from('config_presenca').update(campos).eq('id', id).select('id'));
+      if (!linhas.length) throw new ErroApi('Você não tem permissão para alterar a configuração.');
+    },
+
+    feriados: desde => exec(sb.from('feriados').select('id,data,descricao').gte('data', desde).order('data').limit(200)),
+    criarFeriado: (data, descricao) => exec(sb.from('feriados').insert({ data, descricao }).select('id').single()),
+    async excluirFeriado(id) {
+      const linhas = await exec(sb.from('feriados').delete().eq('id', id).select('id'));
+      if (!linhas.length) throw new ErroApi('Você não tem permissão para excluir feriados.');
+    },
+
+    ausencias: desde => exec(sb.from('ausencias')
+      .select('id,tipo,inicio,fim,pessoa_id,pessoas(nome,matricula)')
+      .gte('fim', desde).order('inicio').limit(300)),
+    criarAusencia: a => exec(sb.from('ausencias').insert({ pessoa_id: a.pessoaId, tipo: a.tipo, inicio: a.inicio, fim: a.fim }).select('id').single()),
+    async excluirAusencia(id) {
+      const linhas = await exec(sb.from('ausencias').delete().eq('id', id).select('id'));
+      if (!linhas.length) throw new ErroApi('Você não tem permissão para excluir ausências.');
+    },
+
+    alertas: (somenteNaoLidos = true) => {
+      let q = sb.from('alertas').select('id,tipo,mensagem,criado_em,lido_em,pessoa_id').order('criado_em', { ascending: false }).limit(100);
+      if (somenteNaoLidos) q = q.is('lido_em', null);
+      return exec(q);
+    },
+    marcarAlertasLidos: ids => exec(sb.rpc('marcar_alertas_lidos', { p_ids: ids })),
+
+    // Tempo real: chama fn(alerta) a cada alerta novo (RLS vale também aqui)
+    aoNovoAlerta(fn) {
+      return sb.channel('alertas-portaria')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'alertas' }, msg => fn(msg.new))
+        .subscribe();
     },
 
     // ---------- funcionários (RH/admin) ----------

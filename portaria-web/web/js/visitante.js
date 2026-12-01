@@ -103,6 +103,13 @@ iniciarPagina('visitante', async () => {
       if (!documentoOk()) { msg.textContent = ehCpf() ? 'Informe um CPF válido.' : 'Informe o número do documento.'; doc.focus(); return; }
       if ((f.nome || '').trim().length < 3) { msg.textContent = 'Informe o nome completo.'; nome.focus(); return; }
     }
+    // A cada visita, mesmo de quem já tem cadastro: o CPF pode ser válido e ser de outra pessoa
+    if (!$('#conferido').checked) {
+      msg.textContent = 'Confira o documento original com foto e marque a confirmação.';
+      $('#conferido').focus();
+      return;
+    }
+    extra.documentoConferido = true;
 
     enviar.disabled = true;
     try {

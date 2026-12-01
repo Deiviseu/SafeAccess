@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Presença · SafeAccess Sacchelli</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="presenca">
+<div class="shell"><aside class="side" id="side"></aside><div class="conteudo"><header class="top" id="top"></header>
+<main id="main" hidden>
+
+<section class="card">
+  <div class="card-head">
+    <div class="semana">
+      <button class="btn btn-sm" id="sem-ant" type="button" aria-label="Semana anterior">◀</button>
+      <strong id="sem-titulo">Semana</strong>
+      <button class="btn btn-sm" id="sem-prox" type="button" aria-label="Próxima semana">▶</button>
+      <button class="btn btn-sm" id="sem-hoje" type="button">Esta semana</button>
+    </div>
+    <div class="toolbar sem-margem">
+      <select id="f-setor" aria-label="Filtrar por setor"><option value="">Todos os setores</option></select>
+      <input id="f-busca" type="search" placeholder="Nome ou matrícula" aria-label="Buscar funcionário">
+    </div>
+  </div>
+  <p class="aviso alerta" id="sem-config" hidden>O horário de entrada ainda não foi configurado: as cores e o bloqueio começam a valer depois que você preencher “Horário de entrada” abaixo.</p>
+  <div class="scroll"><table class="bolinhas">
+    <thead><tr id="sem-cab"><th>Funcionário</th></tr></thead>
+    <tbody id="sem-corpo"></tbody>
+  </table></div>
+  <div class="legenda">
+    <span><i class="bola verde"></i> No horário (até a tolerância)</span>
+    <span><i class="bola laranja"></i> Atrasado (até o limite)</span>
+    <span><i class="bola vermelho"></i> Não veio ou passou do limite</span>
+    <span><i class="bola vermelho liberada"></i> Passou do limite e foi liberado</span>
+    <span><i class="bola vazio"></i> Ainda não chegou / dia futuro</span>
+    <span><i class="bola cinza"></i> Feriado, férias, folga ou afastamento</span>
+  </div>
+</section>
+
+<div class="cols">
+  <section class="card">
+    <div class="card-head"><h2>Alertas<span class="contador" id="al-total">0</span></h2>
+      <button class="btn btn-sm" id="al-lidos" type="button" disabled>Marcar todos como lidos</button></div>
+    <ul class="recent alertas-lista" id="al-lista"></ul>
+  </section>
+
+  <form class="card" id="form-cfg" novalidate>
+    <h2>Horário de entrada</h2>
+    <div class="form-grid">
+      <label>Entrada<input type="time" name="hora_entrada" id="cfg-hora" required></label>
+      <label>Tolerância (verde) em minutos<input type="number" name="tolerancia_min" id="cfg-tol" min="0" max="60" required></label>
+      <label>Limite (laranja) em minutos<input type="number" name="limite_min" id="cfg-lim" min="0" max="240" required></label>
+      <label class="check"><input type="checkbox" name="bloquear_fora_limite" id="cfg-bloq"> Negar a entrada depois do limite</label>
+      <fieldset class="full campo-dias">
+        <legend>Dias de trabalho</legend>
+        <div class="dias-semana" id="cfg-dias"></div>
+      </fieldset>
+    </div>
+    <p class="muted sem-margem">Vale para as próximas chegadas. Dias que já passaram mantêm a cor com que foram registrados.</p>
+    <p class="msg" id="cfg-msg" role="alert"></p>
+    <div class="actions"><button class="btn btn-primary" type="submit" id="cfg-salvar">Salvar horário</button></div>
+  </form>
+</div>
+
+<div class="cols">
+  <section class="card">
+    <h2>Feriados e dias sem expediente</h2>
+    <form class="toolbar" id="form-fer" novalidate>
+      <input type="date" id="fer-data" aria-label="Data do feriado" required>
+      <input class="grow" id="fer-desc" maxlength="80" placeholder="Descrição (ex.: Natal)" aria-label="Descrição do feriado" required>
+      <button class="btn btn-primary" type="submit">Adicionar</button>
+    </form>
+    <ul class="recent" id="fer-lista"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Férias, folgas e afastamentos</h2>
+    <form class="form-grid compacto" id="form-aus" novalidate>
+      <label class="full">Funcionário<select id="aus-pessoa" required><option value="">Selecione…</option></select></label>
+      <label>Tipo<select id="aus-tipo"><option value="ferias">Férias</option><option value="folga">Folga</option><option value="afastamento">Afastamento</option><option value="outro">Outro</option></select></label>
+      <span></span>
+      <label>De<input type="date" id="aus-inicio" required></label>
+      <label>Até<input type="date" id="aus-fim" required></label>
+      <p class="msg full sem-margem" id="aus-msg" role="alert"></p>
+      <div class="actions full"><button class="btn btn-primary" type="submit">Lançar ausência</button></div>
+    </form>
+    <p class="note">Não registre o motivo do afastamento (ex.: doença): é dado sensível pela LGPD e não é necessário para a portaria.</p>
+    <ul class="recent espaco-topo" id="aus-lista"></ul>
+  </section>
+</div>
+
+</main></div></div>
+<script src="vendor/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/comum.js"></script>
+<script src="js/presenca.js"></script>
+</body>
+</html>
