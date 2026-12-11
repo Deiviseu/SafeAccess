@@ -5,22 +5,7 @@ iniciarPagina('presenca', async () => {
   const DIAS_CURTOS = ['', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
   // status do banco → cor da bolinha e texto
-  const STATUS = {
-    no_horario:    ['verde',    'No horário'],
-    atrasado:      ['laranja',  'Atrasado (dentro do limite)'],
-    fora_limite:   ['vermelho', 'Passou do horário limite'],
-    falta:         ['vermelho', 'Não veio'],
-    aguardando:    ['vazio',    'Ainda não chegou'],
-    futuro:        ['vazio',    'Dia futuro'],
-    sem_cadastro:  ['vazio',    'Antes do cadastro'],
-    sem_jornada:   ['vazio',    'Horário não configurado'],
-    fim_de_semana: ['cinza',    'Sem expediente'],
-    feriado:       ['cinza',    'Feriado'],
-    ferias:        ['cinza',    'Férias'],
-    folga:         ['cinza',    'Folga'],
-    afastamento:   ['cinza',    'Afastamento'],
-    outro:         ['cinza',    'Ausência'],
-  };
+  const STATUS = STATUS_DIA;
   const TIPOS_AUSENCIA = { ferias: 'Férias', folga: 'Folga', afastamento: 'Afastamento', outro: 'Outro' };
 
   // ISO: 1 = segunda ... 7 = domingo
@@ -69,7 +54,11 @@ iniciarPagina('presenca', async () => {
       if (!linhas.length) { $('#sem-corpo').replaceChildren(linhaVazia(dias.length + 1, 'Nenhum funcionário ativo encontrado.')); return; }
       $('#sem-corpo').replaceChildren(...linhas.map(f => {
         const quem = el('div');
-        filhos(quem, el('strong', null, f.nome), el('div', 'muted', juntar(f.matricula && 'Mat. ' + f.matricula, f.setor)));
+        const nome = el('a', 'link-ficha', f.nome);
+        nome.href = 'funcionario.html?id=' + encodeURIComponent(f.pessoa_id);
+        const forte = el('strong');
+        forte.append(nome);
+        filhos(quem, forte, el('div', 'muted', juntar(f.matricula && 'Mat. ' + f.matricula, f.setor)));
         const tr = el('tr');
         tr.append(td(quem), ...f.dias.map(d => {
           const c = td(bolinha(d), el('span', 'bola-hora', d.chegada_em ? fmtHora(d.chegada_em) : ''));

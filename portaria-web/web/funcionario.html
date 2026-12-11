@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Ficha do funcionário · SafeAccess Sacchelli</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="funcionario">
+<div class="shell"><aside class="side" id="side"></aside><div class="conteudo"><header class="top" id="top"></header>
+<main id="main" hidden>
+
+<a class="voltar" href="funcionarios.html">← Voltar para Funcionários</a>
+
+<section class="card ficha-topo">
+  <div>
+    <h2 class="ficha-nome" id="f-nome">Carregando…</h2>
+    <p class="muted sem-margem" id="f-dados"></p>
+  </div>
+  <div class="acoes" id="f-badges"></div>
+</section>
+
+<section class="card filtros-periodo">
+  <div class="semana">
+    <button class="btn btn-sm" id="mes-ant" type="button" aria-label="Mês anterior">◀</button>
+    <strong id="mes-titulo">Mês</strong>
+    <button class="btn btn-sm" id="mes-prox" type="button" aria-label="Próximo mês">▶</button>
+    <button class="btn btn-sm" id="mes-atual" type="button">Este mês</button>
+  </div>
+  <button class="btn btn-sm" type="button" id="exportar">Exportar CSV do mês</button>
+</section>
+<p class="aviso alerta sem-margem" id="sem-config" hidden>O horário de entrada ainda não foi configurado (tela Presença): sem ele não há atrasos nem faltas.</p>
+
+<section class="stats" aria-label="Resumo do mês">
+  <div class="card stat"><span class="muted">Pontualidade</span><strong id="k-pont">–</strong><small id="k-pont-sub"></small></div>
+  <div class="card stat"><span class="muted">Atrasos</span><strong id="k-atrasos">–</strong><small id="k-atrasos-sub"></small></div>
+  <div class="card stat"><span class="muted">Faltas</span><strong id="k-faltas">–</strong><small id="k-faltas-sub"></small></div>
+  <div class="card stat"><span class="muted">Chegada média</span><strong id="k-chegada">–</strong><small id="k-chegada-sub"></small></div>
+  <div class="card stat"><span class="muted">Tempo médio na empresa</span><strong id="k-tempo">–</strong><small id="k-tempo-sub"></small></div>
+</section>
+
+<div class="cols">
+  <section class="card">
+    <h2>Presença no mês</h2>
+    <div class="calendario" id="calendario"></div>
+    <div class="legenda">
+      <span><i class="bola verde"></i> No horário</span>
+      <span><i class="bola laranja"></i> Atrasado</span>
+      <span><i class="bola vermelho"></i> Não veio ou passou do limite</span>
+      <span><i class="bola vermelho liberada"></i> Liberado com motivo</span>
+      <span><i class="bola cinza"></i> Sem expediente ou ausência</span>
+    </div>
+  </section>
+  <div class="stack">
+    <section class="card">
+      <h2>Celulares cadastrados</h2>
+      <ul class="recent" id="f-aparelhos"></ul>
+    </section>
+    <section class="card">
+      <h2>Ocorrências do mês</h2>
+      <ul class="recent alertas-lista" id="f-ocorrencias"></ul>
+    </section>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>Entradas e saídas do mês</h2><span class="muted" id="mov-total"></span></div>
+  <div class="scroll"><table>
+    <thead><tr><th>Data</th><th>Entrada</th><th>Saída</th><th>Tempo</th><th>Como</th><th>Registrado por</th></tr></thead>
+    <tbody id="t-mov"></tbody>
+  </table></div>
+</section>
+
+</main></div></div>
+<script src="vendor/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/comum.js"></script>
+<script src="js/funcionario.js"></script>
+</body>
+</html>

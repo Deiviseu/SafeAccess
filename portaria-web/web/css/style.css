@@ -145,6 +145,44 @@ th.dia.hoje,td.dia.hoje{background:#eef3ff}
 .form-grid.compacto{margin-bottom:14px}
 .espaco-topo{margin-top:14px}
 
+/* Painel e ficha do funcionário */
+.filtros-periodo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.periodo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.periodo input[type=date]{width:auto}
+.periodo .btn[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.stat small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.cor-verde{background:var(--green)}.cor-laranja{background:#e8890c}.cor-vermelho{background:var(--red)}.cor-falta{background:#6d1a17}.cor-azul{background:var(--blue)}
+.grafico{display:flex;align-items:stretch;gap:3px;height:220px;border-bottom:1px solid #b8c2d6;padding-top:6px}
+.grafico.baixo{height:170px}
+.grafico .col{flex:1;min-width:0;display:flex;flex-direction:column-reverse;gap:2px;border-radius:4px 4px 0 0}
+.grafico .col:hover{background:#eef3ff}
+.grafico .col.sem-expediente{background:repeating-linear-gradient(135deg,transparent 0 6px,#eef1f6 6px 8px)}
+.grafico .seg{display:block;min-height:2px;flex:none}
+.grafico .seg:last-child{border-radius:4px 4px 0 0}
+.eixo{display:flex;gap:3px;font-size:11px;color:var(--muted);margin-top:4px}
+.eixo span{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:visible}
+.quad{display:inline-block;width:14px;height:14px;border-radius:3px}
+.barras{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.barras li{display:grid;grid-template-columns:minmax(120px,170px) 1fr 48px;gap:10px;align-items:center}
+.barras .rotulo{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barras strong{text-align:right;font-variant-numeric:tabular-nums}
+.trilho{height:12px;background:var(--bg);border-radius:6px;overflow:hidden}
+.trilho i{display:block;height:100%;border-radius:0 6px 6px 0}
+.stats.seis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.medidor{display:block;width:110px;min-width:110px;margin-top:4px;height:10px;background:var(--bg);border-radius:5px;overflow:hidden}
+.medidor i{display:block;height:100%;background:var(--green)}
+.link-ficha{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)}
+.link-ficha:hover{color:var(--blue);border-bottom-color:var(--blue)}
+.voltar{font-weight:600;text-decoration:none}
+.ficha-topo{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.ficha-nome{font-size:22px;margin:0 0 4px}
+.calendario{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.calendario .cab{font-size:12px;color:var(--muted);text-align:center;font-weight:600}
+.calendario .dia{border:1px solid var(--line);border-radius:8px;padding:6px 4px;min-height:78px;display:grid;justify-items:center;align-content:start;gap:3px}
+.calendario .dia .num{font-size:12px;color:var(--muted);font-weight:600}
+.calendario .dia.fora{border:0}
+.calendario .dia.hoje{border-color:var(--blue);background:#eef3ff}
+
 /* Listas */
 .recent,.pessoas{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .recent li,.pessoas li{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -182,4 +220,5 @@ dialog h3{margin:0 0 8px;font-size:15px}
 .login .brand small{color:var(--muted)}
 
 @media (max-width:1000px){.cols{grid-template-columns:1fr}}
+@media (max-width:600px){.semana{flex-wrap:wrap}.semana strong{min-width:0}.calendario .dia{min-height:64px}}
 @media (max-width:900px){.shell{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}.side nav{flex-direction:row;flex-wrap:wrap}.side .foot{display:none}.form-grid{grid-template-columns:1fr}main,.top{padding-inline:16px}.top{flex-wrap:wrap}}

@@ -14,8 +14,10 @@ Os dados ficam no Supabase, e as regras de negócio ficam no banco.
 | `leitor.html` | porteiro, RH, admin | Leitura do QR pela câmera, registro manual (busca por nome, matrícula ou documento), lista de quem está **dentro agora**, saída em dois cliques e **liberação com motivo** de quem passou do horário limite. |
 | `visitante.html` | porteiro, RH, admin | Cadastro de visitante, prestador ou fornecedor e registro da entrada, com a confirmação **"Conferi o documento original com foto"** obrigatória. Se o documento já existe, o cadastro é reaproveitado. |
 | `logs.html` | porteiro, RH, admin | Histórico com filtros no servidor, paginação, resumo do dia e exportação CSV **sem documento**. |
+| `painel.html` | RH, admin | **Painel gerencial** do período (hoje, 7 ou 30 dias, mês, mês passado ou datas livres, até 93 dias): entradas, pessoas, pontualidade, atrasos, faltas, permanência média, gráfico de chegadas por dia e de entradas por hora, entradas por tipo, visitas por setor, ranking de atrasos e faltas e pontualidade por setor. Exporta CSV. |
 | `presenca.html` | RH, admin | **Bolinhas** da semana por funcionário (verde, laranja, vermelho, vazio, cinza), alertas, horário de entrada/tolerância/limite, feriados e férias/folgas/afastamentos. |
 | `funcionarios.html` | RH, admin | Cadastro de funcionários e liberação do acesso ao app: senha inicial, convite com QR para cadastrar o celular, novo convite, redefinir senha e revogar celular. |
+| `funcionario.html?id=…` | RH, admin | **Ficha do funcionário** (aberta por Funcionários, Presença ou Painel): situação agora, acesso ao app, calendário do mês com as cores da presença, pontualidade, atrasos, faltas, chegada média, tempo médio na empresa, celulares, ocorrências e entradas e saídas do mês. Exporta CSV. |
 | `usuarios.html` | admin | Lista de operadores com e-mail e último acesso, criação, troca de perfil e ativação/desativação. |
 
 ## Estrutura
@@ -37,6 +39,7 @@ supabase/migrations/20261118000000_funcionarios.sql         ← migration 04
 supabase/migrations/20261119000000_passkey.sql              ← migration 05 (Face ID do app)
 supabase/migrations/20261130000000_perfil_terminal.sql      ← migration 06 (perfil terminal; rodar SOZINHA antes da 07)
 supabase/migrations/20261130000100_presenca.sql             ← migration 07 (presença, limite de horário, alertas)
+supabase/migrations/20261210000000_painel.sql               ← migration 08 (painel e ficha do funcionário; só leitura)
 supabase/functions/admin-criar-operador/index.ts            ← Edge Function (operadores)
 supabase/functions/rh-acesso-funcionario/index.ts           ← Edge Function (acesso dos funcionários)
 supabase/functions/app-passkey/index.ts                     ← Edge Function (Face ID e QR do app)
@@ -45,8 +48,8 @@ testes/                 ← testes do banco e do navegador (não publicar)
 
 ## Instalação
 
-1. **Banco:** rode as migrations da pasta `supabase/migrations` em ordem (01 → 02 → … → 07)
-   no SQL Editor (ou `supabase db push`). As migrations 02 a 07 podem ser executadas mais de uma vez.
+1. **Banco:** rode as migrations da pasta `supabase/migrations` em ordem (01 → 02 → … → 08)
+   no SQL Editor (ou `supabase db push`). As migrations 02 a 08 podem ser executadas mais de uma vez.
    **Rode a 06 numa execução separada** e só depois a 07 (o PostgreSQL só aceita usar o perfil
    novo depois que a 06 foi confirmada).
    Depois da 07, abra **Presença** e preencha o **horário de entrada**: até lá não há cores nem bloqueio.
@@ -113,12 +116,18 @@ testes/                 ← testes do banco e do navegador (não publicar)
   tentativa gravada e 1 alerta só, liberação com motivo, presença imutável (nem admin nem
   superusuário alteram), documento conferido, feriado, férias, bolinhas, alertas e auditoria.
   Os testes 20, 30 e 40 continuam passando com a 07 aplicada.
+- **Painel e ficha (migration 08):** `testes/banco/60_testes_painel.sql`, 21 verificações: totais,
+  pontualidade, faltas (sem contar inativos, dias antes do cadastro, feriados e férias), gráficos por
+  dia e por hora (Brasília), ranking, setores, ficha com liberação, tempo na empresa, celulares e
+  alertas, períodos inválidos e acesso só de RH/admin. Os testes 20 a 50 continuam passando com a 08.
 - **Navegador:** Chrome headless com câmera falsa exibindo um QR emitido pelo banco.
   São 22 verificações em `testes/navegador/teste_navegador.py`, cobrindo login, leitura do QR
   pelo jsQR, visitante, saída, histórico, CSV, operadores e Edge Function rodando em Deno.
   Mais 18 em `testes/navegador/teste_presenca.py`, com o **PC 3 h adiantado e no fuso de Tóquio**:
   terminal, relógio do servidor, QR fora do horário, liberação, documento conferido, bolinhas,
   alertas, configuração, feriados, ausências e filtro de data do histórico.
+  Painel e ficha: 25 verificações no Chrome headless (menu por perfil, períodos, gráficos, CSV,
+  ficha pelo ranking, pela lista e pela Presença, calendário, mês anterior, porteiro barrado).
   Nenhum erro no console, inclusive de CSP.
 - **Limite:** o PostgREST e o Auth foram **simulados** por `testes/navegador/servidor-teste.mjs`.
   As funções SQL, o RLS e os papéis são os reais, mas **ainda não foi testado no Supabase real**.

@@ -13,8 +13,9 @@ psql -d safeaccess -f banco/10_seed.sql
 psql -d safeaccess -f banco/20_testes.sql             # termina com "FIM: todos os testes passaram"
 ```
 Para as migrations 04 a 07, rode todas as migrations em ordem e depois, cada um num banco recém-criado
-(com o `10_seed.sql`): `30_testes_funcionarios.sql`, `40_testes_passkey.sql` e `50_testes_presenca.sql`
-(este último configura o horário de entrada relativo à hora atual; não rode entre 00:00 e 01:00).
+(com o `10_seed.sql`): `30_testes_funcionarios.sql`, `40_testes_passkey.sql`, `50_testes_presenca.sql`
+(configura o horário de entrada relativo à hora atual; não rode entre 00:00 e 01:00) e
+`60_testes_painel.sql` (painel e ficha; usa a semana de duas semanas atrás, vale em qualquer horário).
 Rode `20_testes.sql` sobre um banco recém-criado, porque ele grava dados.
 
 ## Navegador (`navegador/`)

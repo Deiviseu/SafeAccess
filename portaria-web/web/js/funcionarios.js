@@ -31,9 +31,14 @@ iniciarPagina('funcionarios', async () => {
     b.type = 'button';
     b.setAttribute('aria-label', 'Gerenciar ' + f.nome);
     b.addEventListener('click', () => abrirGerenciar(f.pessoa_id));
+    const ficha = el('a', 'btn btn-sm', 'Ficha');
+    ficha.href = 'funcionario.html?id=' + encodeURIComponent(f.pessoa_id);
+    ficha.setAttribute('aria-label', 'Ficha de ' + f.nome);
+    const acoes = el('div', 'acoes');
+    acoes.append(ficha, b);
     const tr = el('tr');
     tr.append(td(quem), td(f.setor || '—'), td(badgeAcesso(f)),
-      td(f.ultimo_login ? fmtDataHora(f.ultimo_login) : (f.tem_login ? 'Nunca entrou' : '—')), td(b));
+      td(f.ultimo_login ? fmtDataHora(f.ultimo_login) : (f.tem_login ? 'Nunca entrou' : '—')), td(acoes));
     return tr;
   }
 
