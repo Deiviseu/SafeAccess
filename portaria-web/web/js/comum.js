@@ -149,7 +149,6 @@ function mascararCpf(v) {
 const PAGINAS = {
   leitor: { titulo: 'Portaria', desc: 'Leitura do QR Code, registro manual e pessoas dentro da empresa.', href: 'leitor.html', perfis: OPERADORES },
   visitante: { titulo: 'Registrar Visitante', desc: 'Cadastre visitantes, prestadores e fornecedores e registre a entrada.', href: 'visitante.html', perfis: OPERADORES },
-  painel: { titulo: 'Painel', desc: 'Indicadores de acesso e presença do período.', href: 'painel.html', perfis: ['admin', 'rh'] },
   logs: { titulo: 'Histórico de Acessos', desc: 'Consulte, filtre e exporte as movimentações da portaria.', href: 'logs.html', perfis: OPERADORES },
   presenca: { titulo: 'Presença', desc: 'Chegadas da semana, alertas, horário de entrada, feriados e ausências.', href: 'presenca.html', perfis: ['admin', 'rh'] },
   funcionarios: { titulo: 'Funcionários', desc: 'Cadastre funcionários e libere o acesso pelo app do celular.', href: 'funcionarios.html', perfis: ['admin', 'rh'] },

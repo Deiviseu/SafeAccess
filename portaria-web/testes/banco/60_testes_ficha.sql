@@ -1,4 +1,4 @@
--- Testes da migration 08 (painel gerencial e ficha do funcionário).
+-- Testes da migration 08 (ficha do funcionário).
 -- Rodar num banco recém-criado: 00_stub → migrations 01..08 → 10_seed → este arquivo.
 -- Usa a semana de segunda a domingo de DUAS semanas atrás, então vale em qualquer dia e hora.
 \set ON_ERROR_STOP 1
@@ -96,63 +96,7 @@ commit;
 update public.config_presenca set hora_entrada = '08:00', tolerancia_min = 5, limite_min = 15, dias_semana = '{1,2,3,4,5}';
 insert into public.feriados (data, descricao) values (pg_temp.d0() + 3, 'Feriado de teste');
 
--- ===== F2 painel do RH: totais, presença e listas =====
-begin;
-set local role authenticated;
-set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';  -- RH
-do $$
-declare
-  p jsonb := public.painel_gerencial(pg_temp.d0(), pg_temp.d0() + 6);
-  t jsonb := p -> 'totais';
-  pr jsonb := p -> 'presenca';
-begin
-  assert (t ->> 'entradas')::int = 8, 'F2 entradas: ' || (t ->> 'entradas');
-  assert (t ->> 'entradas_funcionarios')::int = 6, 'F2 entradas funcionários';
-  assert (t ->> 'entradas_externos')::int = 2, 'F2 entradas externos';
-  assert (t ->> 'pessoas_distintas')::int = 3, 'F2 pessoas distintas';
-  assert (t ->> 'externos_distintos')::int = 1, 'F2 externos distintos';
-  assert (t ->> 'permanencia_media_min')::int = 405, 'F2 permanência média: ' || (t ->> 'permanencia_media_min');
-  assert (t ->> 'alertas')::int = 1, 'F2 alertas do período';
-  assert (t ->> 'dentro_agora')::int = 1, 'F2 dentro agora';
-  raise notice 'OK  F2 totais: 8 entradas (6 de funcionários, 2 de externos), permanência média 405 min';
-
-  assert (pr ->> 'no_horario')::int = 4,  'F2 no horário: ' || pr::text;
-  assert (pr ->> 'atrasado')::int = 1,    'F2 atrasado';
-  assert (pr ->> 'fora_limite')::int = 1, 'F2 fora do limite';
-  assert (pr ->> 'falta')::int = 2,       'F2 faltas: Bruno na quarta e Davi na sexta';
-  assert (pr ->> 'liberadas')::int = 1,   'F2 liberadas';
-  assert (pr ->> 'ausencias')::int = 1,   'F2 ausências';
-  assert (pr ->> 'pontualidade')::numeric = 50.0, 'F2 pontualidade: ' || (pr ->> 'pontualidade');
-  raise notice 'OK  F2 presença: inativa fora, dias antes do cadastro não contam, feriado e férias não contam; 50%% pontual';
-
-  assert jsonb_array_length(p -> 'por_dia') = 7, 'F2 por dia';
-  assert (p -> 'por_dia' -> 0 ->> 'no_horario')::int = 1 and (p -> 'por_dia' -> 0 ->> 'atrasado')::int = 1, 'F2 segunda';
-  assert (p -> 'por_dia' -> 0 ->> 'entradas_externos')::int = 1, 'F2 segunda externos';
-  assert (p -> 'por_dia' -> 2 ->> 'falta')::int = 1, 'F2 quarta falta';
-  assert (p -> 'por_dia' -> 3 ->> 'expediente')::boolean = false, 'F2 feriado sem expediente';
-  assert (p -> 'por_dia' -> 5 ->> 'expediente')::boolean = false, 'F2 sábado sem expediente';
-  assert (select sum((x ->> 'entradas')::int) from jsonb_array_elements(p -> 'por_hora') x) = 8, 'F2 por hora soma';
-  assert (p -> 'por_hora' -> 7 ->> 'entradas')::int = 4 and (p -> 'por_hora' -> 8 ->> 'entradas')::int = 2, 'F2 horas 7 e 8';
-  assert (p -> 'por_hora' -> 10 ->> 'entradas')::int = 1, 'F2 hora 10';
-  assert (p -> 'visitas_por_setor' -> 0 ->> 'setor') = 'Compras'
-     and (p -> 'visitas_por_setor' -> 0 ->> 'entradas')::int = 2, 'F2 visitas por setor';
-  assert (select count(*) from jsonb_array_elements(p -> 'por_tipo')) = 2, 'F2 por tipo';
-  raise notice 'OK  F2 gráficos: por dia, por hora (Brasília), por tipo e visitas por setor';
-
-  assert jsonb_array_length(p -> 'ranking') = 2, 'F2 ranking só quem atrasou ou faltou';
-  assert (p -> 'ranking' -> 0 ->> 'nome') = 'Bruno Atraso', 'F2 ranking nome';
-  assert (p -> 'ranking' -> 0 ->> 'falta')::int = 1 and (p -> 'ranking' -> 0 ->> 'fora_limite')::int = 1, 'F2 ranking contas';
-  assert (p -> 'ranking' -> 1 ->> 'nome') = 'Davi Novato', 'F2 ranking segundo';
-  assert exists (select 1 from jsonb_array_elements(p -> 'por_setor') s
-                 where s ->> 'setor' = 'Produção' and (s ->> 'pontualidade')::numeric = 80
-                   and (s ->> 'funcionarios')::int = 2), 'F2 setor Produção';
-  assert exists (select 1 from jsonb_array_elements(p -> 'por_setor') s
-                 where s ->> 'setor' = 'Expedição' and (s ->> 'pontualidade')::numeric = 0), 'F2 setor Expedição';
-  raise notice 'OK  F2 ranking (só quem teve atraso ou falta) e pontualidade por setor';
-end $$;
-commit;
-
--- ===== F3 ficha do funcionário =====
+-- ===== F2 ficha do funcionário =====
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';  -- RH
@@ -161,63 +105,62 @@ declare
   f jsonb := public.ficha_funcionario('60000000-0000-0000-0000-00000000000b', pg_temp.d0(), pg_temp.d0() + 6);
   r jsonb := f -> 'resumo';
 begin
-  assert (f -> 'pessoa' ->> 'nome') = 'Bruno Atraso' and (f -> 'pessoa' ->> 'setor') = 'Expedição', 'F3 pessoa';
-  assert not (f -> 'pessoa') ? 'documento', 'F3 documento completo exposto';
-  assert jsonb_array_length(f -> 'dias') = 7, 'F3 dias';
-  assert (f -> 'dias' -> 1 ->> 'liberada')::boolean and (f -> 'dias' -> 1 ->> 'motivo_liberacao') = 'Ônibus quebrou', 'F3 liberação';
-  assert (f -> 'dias' -> 2 ->> 'status') = 'falta',   'F3 falta';
-  assert (f -> 'dias' -> 3 ->> 'status') = 'feriado', 'F3 feriado antes da ausência';
-  assert (f -> 'dias' -> 4 ->> 'status') = 'ferias',  'F3 férias';
-  assert (f -> 'dias' -> 5 ->> 'status') = 'fim_de_semana', 'F3 sábado';
-  assert (r ->> 'pontualidade')::numeric = 0, 'F3 pontualidade';
-  assert (r ->> 'chegada_media') = '08:20', 'F3 chegada média: ' || (r ->> 'chegada_media');
-  assert (r ->> 'minutos_total')::int = 960 and (r ->> 'media_dia_min')::int = 480, 'F3 tempo na empresa';
-  assert (r ->> 'dias_com_entrada')::int = 2, 'F3 dias com entrada';
-  assert jsonb_array_length(f -> 'movimentacoes') = 2, 'F3 movimentações';
-  assert (f -> 'movimentacoes' -> 0 ->> 'metodo_entrada') = 'manual', 'F3 mais recente primeiro';
-  assert jsonb_array_length(f -> 'alertas') = 1, 'F3 só alertas do período';
-  assert jsonb_array_length(f -> 'aparelhos') = 2 and (f -> 'aparelhos' -> 0 ->> 'revogado_em') is null, 'F3 aparelhos ativos primeiro';
-  assert f -> 'dentro' = 'null'::jsonb or f -> 'dentro' is null, 'F3 Bruno não está dentro';
-  raise notice 'OK  F3 ficha: dias, liberação com motivo, feriado antes de férias, tempo na empresa, celulares e alertas';
+  assert (f -> 'pessoa' ->> 'nome') = 'Bruno Atraso' and (f -> 'pessoa' ->> 'setor') = 'Expedição', 'F2 pessoa';
+  assert not (f -> 'pessoa') ? 'documento', 'F2 documento completo exposto';
+  assert jsonb_array_length(f -> 'dias') = 7, 'F2 dias';
+  assert (f -> 'dias' -> 1 ->> 'liberada')::boolean and (f -> 'dias' -> 1 ->> 'motivo_liberacao') = 'Ônibus quebrou', 'F2 liberação';
+  assert (f -> 'dias' -> 2 ->> 'status') = 'falta',   'F2 falta';
+  assert (f -> 'dias' -> 3 ->> 'status') = 'feriado', 'F2 feriado antes da ausência';
+  assert (f -> 'dias' -> 4 ->> 'status') = 'ferias',  'F2 férias';
+  assert (f -> 'dias' -> 5 ->> 'status') = 'fim_de_semana', 'F2 sábado';
+  assert (r ->> 'pontualidade')::numeric = 0, 'F2 pontualidade';
+  assert (r ->> 'chegada_media') = '08:20', 'F2 chegada média: ' || (r ->> 'chegada_media');
+  assert (r ->> 'minutos_total')::int = 960 and (r ->> 'media_dia_min')::int = 480, 'F2 tempo na empresa';
+  assert (r ->> 'dias_com_entrada')::int = 2, 'F2 dias com entrada';
+  assert jsonb_array_length(f -> 'movimentacoes') = 2, 'F2 movimentações';
+  assert (f -> 'movimentacoes' -> 0 ->> 'metodo_entrada') = 'manual', 'F2 mais recente primeiro';
+  assert jsonb_array_length(f -> 'alertas') = 1, 'F2 só alertas do período';
+  assert jsonb_array_length(f -> 'aparelhos') = 2 and (f -> 'aparelhos' -> 0 ->> 'revogado_em') is null, 'F2 aparelhos ativos primeiro';
+  assert f -> 'dentro' = 'null'::jsonb or f -> 'dentro' is null, 'F2 Bruno não está dentro';
+  raise notice 'OK  F2 ficha: dias, liberação com motivo, feriado antes de férias, tempo na empresa, celulares e alertas';
 
   f := public.ficha_funcionario('60000000-0000-0000-0000-00000000000a', pg_temp.d0(), pg_temp.d0() + 6);
-  assert (f -> 'dentro' ->> 'entrada_em') is not null, 'F3 Ana dentro agora';
-  assert (f -> 'resumo' ->> 'pontualidade')::numeric = 100, 'F3 Ana 100%';
+  assert (f -> 'dentro' ->> 'entrada_em') is not null, 'F2 Ana dentro agora';
+  assert (f -> 'resumo' ->> 'pontualidade')::numeric = 100, 'F2 Ana 100%';
 
   f := public.ficha_funcionario('60000000-0000-0000-0000-00000000000d', pg_temp.d0(), pg_temp.d0() + 6);
-  assert (f -> 'dias' -> 0 ->> 'status') = 'sem_cadastro' and (f -> 'dias' -> 4 ->> 'status') = 'falta', 'F3 antes do cadastro';
+  assert (f -> 'dias' -> 0 ->> 'status') = 'sem_cadastro' and (f -> 'dias' -> 4 ->> 'status') = 'falta', 'F2 antes do cadastro';
 
   f := public.ficha_funcionario('60000000-0000-0000-0000-00000000000c', pg_temp.d0(), pg_temp.d0() + 6);
-  assert (f -> 'pessoa' ->> 'ativo')::boolean = false, 'F3 ficha de inativo abre';
+  assert (f -> 'pessoa' ->> 'ativo')::boolean = false, 'F2 ficha de inativo abre';
 
   f := public.ficha_funcionario('60000000-0000-0000-0000-00000000000a',
          (now() at time zone 'America/Sao_Paulo')::date + 1, (now() at time zone 'America/Sao_Paulo')::date + 1);
-  assert (f -> 'dias' -> 0 ->> 'status') in ('futuro', 'fim_de_semana', 'feriado'), 'F3 amanhã';
-  raise notice 'OK  F3 dentro agora, antes do cadastro, funcionário inativo e dia futuro';
+  assert (f -> 'dias' -> 0 ->> 'status') in ('futuro', 'fim_de_semana', 'feriado'), 'F2 amanhã';
+  raise notice 'OK  F2 dentro agora, antes do cadastro, funcionário inativo e dia futuro';
 end $$;
 commit;
 
--- ===== F4 períodos inválidos e pessoa que não é funcionário =====
+-- ===== F3 períodos inválidos e pessoa que não é funcionário =====
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';  -- admin
 do $$ begin
-  assert public.painel_gerencial(pg_temp.d0(), pg_temp.d0()) ? 'totais', 'F4 admin abre o painel';
-  perform pg_temp.espera_erro(format('select public.painel_gerencial(%L, %L)', pg_temp.d0() + 1, pg_temp.d0()), 'Período inválido');
-  perform pg_temp.espera_erro(format('select public.painel_gerencial(%L, %L)', pg_temp.d0() - 100, pg_temp.d0()), 'muito longo');
-  perform pg_temp.espera_erro('select public.painel_gerencial(null, null)', 'Período inválido');
+  assert public.ficha_funcionario('60000000-0000-0000-0000-00000000000a', pg_temp.d0(), pg_temp.d0()) ? 'pessoa', 'F2 admin abre a ficha';
+  perform pg_temp.espera_erro(format('select public.ficha_funcionario(%L, %L, %L)', '60000000-0000-0000-0000-00000000000a', pg_temp.d0() + 1, pg_temp.d0()), 'Período inválido');
+  perform pg_temp.espera_erro(format('select public.ficha_funcionario(%L, %L, %L)', '60000000-0000-0000-0000-00000000000a', pg_temp.d0() - 100, pg_temp.d0()), 'muito longo');
+  perform pg_temp.espera_erro(format('select public.ficha_funcionario(%L, null, null)', '60000000-0000-0000-0000-00000000000a'), 'Período inválido');
   perform pg_temp.espera_erro(format('select public.ficha_funcionario(%L, %L, %L)',
     '60000000-0000-0000-0000-0000000000e1', pg_temp.d0(), pg_temp.d0()), 'não encontrado');
-  raise notice 'OK  F4 período inválido ou longo recusado; ficha só de funcionário';
+  raise notice 'OK  F3 período inválido ou longo recusado; ficha só de funcionário';
 end $$;
 commit;
 
--- ===== F5 só RH e admin =====
+-- ===== F4 só RH e admin =====
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';  -- porteiro
 do $$ begin
-  perform pg_temp.espera_erro(format('select public.painel_gerencial(%L, %L)', pg_temp.d0(), pg_temp.d0()), 'Acesso restrito');
   perform pg_temp.espera_erro(format('select public.ficha_funcionario(%L, %L, %L)',
     '60000000-0000-0000-0000-00000000000a', pg_temp.d0(), pg_temp.d0()), 'Acesso restrito');
   perform pg_temp.espera_erro(format('select * from public._dias_presenca(%L, %L)', pg_temp.d0(), pg_temp.d0()), 'permission denied');
@@ -238,23 +181,23 @@ begin;
 set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';  -- operador inativo
 do $$ begin
-  perform pg_temp.espera_erro(format('select public.painel_gerencial(%L, %L)', pg_temp.d0(), pg_temp.d0()), 'Acesso restrito');
+  perform pg_temp.espera_erro(format('select public.ficha_funcionario(%L, %L, %L)', '60000000-0000-0000-0000-00000000000a', pg_temp.d0(), pg_temp.d0()), 'Acesso restrito');
 end $$;
 commit;
 
 begin;
 set local role anon;
 do $$ begin
-  perform pg_temp.espera_erro(format('select public.painel_gerencial(%L, %L)', pg_temp.d0(), pg_temp.d0()), 'permission denied');
-  raise notice 'OK  F5 porteiro, funcionário, operador inativo e anônimo barrados; funções internas fechadas';
+  perform pg_temp.espera_erro(format('select public.ficha_funcionario(%L, %L, %L)', '60000000-0000-0000-0000-00000000000a', pg_temp.d0(), pg_temp.d0()), 'permission denied');
+  raise notice 'OK  F4 porteiro, funcionário, operador inativo e anônimo barrados; funções internas fechadas';
 end $$;
 commit;
 
--- ===== F6 só leitura: nada foi gravado na auditoria pelas consultas =====
+-- ===== F5 só leitura: nada foi gravado na auditoria pela consulta =====
 do $$ begin
   assert not exists (select 1 from public.auditoria where tabela in ('presencas', 'movimentacoes')
-                     and acao <> 'INSERT' and ocorrido_em > now() - interval '1 minute'), 'F6 alteração inesperada';
-  raise notice 'OK  F6 painel e ficha não alteram dados';
+                     and acao <> 'INSERT' and ocorrido_em > now() - interval '1 minute'), 'F5 alteração inesperada';
+  raise notice 'OK  F5 a ficha não altera dados';
 end $$;
 
-select 'FIM: testes do painel e da ficha passaram' as resultado;
+select 'FIM: testes da ficha do funcionário passaram' as resultado;

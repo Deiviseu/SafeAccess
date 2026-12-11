@@ -44,8 +44,8 @@
     }
     // Mensagens escritas por nós nas funções do banco
     if (['P0001', 'P0002', '22023'].includes(error.code)) return new ErroApi(msg, error.code);
-    if (error.code === 'PGRST202' && /painel_gerencial|ficha_funcionario/.test(msg)) {
-      return new ErroApi('Esta tela precisa da migration 08 (painel) no banco. Peça para rodá-la no Supabase.', error.code);
+    if (error.code === 'PGRST202' && /ficha_funcionario/.test(msg)) {
+      return new ErroApi('Esta tela precisa da migration 08 (ficha do funcionário) no banco. Peça para rodá-la no Supabase.', error.code);
     }
     if (error.code === '42501') {
       return new ErroApi(/permission denied/i.test(msg) ? 'Você não tem permissão para esta ação.' : msg, error.code);
@@ -246,8 +246,7 @@
       if (somenteNaoLidos) q = q.is('lido_em', null);
       return exec(q);
     },
-    // ---------- painel e ficha (RH/admin, migration 08) ----------
-    painel: (inicio, fim) => exec(sb.rpc('painel_gerencial', { p_inicio: inicio, p_fim: fim })),
+    // ---------- ficha do funcionário (RH/admin, migration 08) ----------
     fichaFuncionario: (pessoaId, inicio, fim) => exec(sb.rpc('ficha_funcionario', {
       p_pessoa_id: pessoaId, p_inicio: inicio, p_fim: fim,
     })),

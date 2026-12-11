@@ -9,7 +9,7 @@
 5. `20261119000000_passkey.sql` (no projeto: `banco/05_passkey.sql`): funções do Face ID (passkey) usadas pela Edge Function `app-passkey`
 6. `20261130000000_perfil_terminal.sql` (no projeto: `banco/06_perfil_terminal.sql`): perfil **terminal**. **Rodar sozinha**, numa execução separada
 7. `20261130000100_presenca.sql` (no projeto: `banco/07_presenca.sql`): controle de presença, limite de horário, alertas, bolinhas, documento conferido
-8. `20261210000000_painel.sql` (no projeto: `banco/08_painel.sql`): painel gerencial e ficha do funcionário. **Só leitura**: não cria tabela nem altera dados
+8. `20261210000000_ficha_funcionario.sql` (no projeto: `banco/08_ficha_funcionario.sql`): ficha do funcionário. **Só leitura**: não cria tabela nem altera dados
 
 No repositório, os oito ficam em `portaria-web/supabase/migrations/`.
 
@@ -116,7 +116,6 @@ App: consulta qr_tokens.resultado ──► "entrada", "saida" ou "fora_do_horar
 | `registrar_entrada_externo(tipo, nome, documento_tipo, documento, empresa, setor, visitada, motivo, observacao, documento_conferido)` | Portaria | Procura pelo documento, cadastra se não existir e registra a entrada, tudo numa transação. **Exige `p_documento_conferido = true`** (07) |
 | `liberar_entrada_funcionario(pessoa_id, motivo)` | Porteiro, RH, admin (07) | Só para funcionário **bloqueado** (passou do limite). Motivo de 5 a 300 caracteres. Grava quem liberou, alerta o RH e registra a entrada |
 | `espelho_semana(inicio, setor_id, termo)` | RH/admin (07) | Bolinhas: uma linha por funcionário ativo com `dias` = `[{data, status, chegada_em, prevista, bloqueada, liberada, motivo_liberacao}]` (dias de trabalho configurados da semana de `inicio`) |
-| `painel_gerencial(inicio, fim)` | RH/admin (08) | Indicadores do período (até 93 dias): `totais`, `presenca` (no_horario, atrasado, fora_limite, falta, liberadas, ausencias, pontualidade), `por_dia`, `por_hora`, `por_tipo`, `visitas_por_setor`, `por_setor`, `ranking` (8 com mais atrasos/faltas) |
 | `ficha_funcionario(pessoa_id, inicio, fim)` | RH/admin (08) | Tudo de um funcionário no período: `pessoa` (só o final do documento), `dentro`, `aparelhos`, `resumo`, `dias` (mesmos status das bolinhas, todos os dias do calendário), `movimentacoes` (até 500) e `alertas` |
 | `marcar_alertas_lidos(ids[])` | RH/admin (07) | Marca alertas como lidos (grava quem leu) |
 | `agora_servidor()` | Qualquer logado (07) | `{agora, hoje, fuso}`: hora oficial. As telas não usam o relógio do computador |
@@ -212,7 +211,7 @@ Depois disso, os demais operadores (e o **terminal**) são criados pela tela **O
 - [x] Login real no app (matrícula + senha, troca obrigatória) — testado no Supabase real.
 - [x] `app-passkey` + telas do app (convite, Face ID, QR de 60 s, resultado, celulares no Perfil).
 - [x] Perfil terminal, hora do servidor, limite de 15 min com alerta ao RH, bolinhas, documento conferido (06 e 07).
-- [x] Painel gerencial e ficha do funcionário (08).
+- [x] Ficha do funcionário (08).
 - [ ] Rodar a 06, a 07 e a 08 no **Supabase real** e configurar o horário de entrada.
 - [ ] Testar o Face ID em celulares reais (Android e iPhone) no endereço definitivo.
 - [ ] Testar a migration 05 e a `app-passkey` no **Supabase real**.
