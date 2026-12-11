@@ -23,6 +23,23 @@ const TIPOS_PESSOA = { funcionario: 'Funcionário', visitante: 'Visitante', pres
 const PERFIS = { admin: 'Administrador', rh: 'RH', porteiro: 'Porteiro', terminal: 'Terminal (só leitura do QR)' };
 const OPERADORES = ['admin', 'rh', 'porteiro'];
 const METODOS = { qr: 'QR Code', manual: 'Manual' };
+// Situação de cada dia (calculada no banco) → cor da bolinha e texto
+const STATUS_DIA = {
+  no_horario:    ['verde',    'No horário'],
+  atrasado:      ['laranja',  'Atrasado (dentro do limite)'],
+  fora_limite:   ['vermelho', 'Passou do horário limite'],
+  falta:         ['vermelho', 'Não veio'],
+  aguardando:    ['vazio',    'Ainda não chegou'],
+  futuro:        ['vazio',    'Dia futuro'],
+  sem_cadastro:  ['vazio',    'Antes do cadastro'],
+  sem_jornada:   ['vazio',    'Horário não configurado'],
+  fim_de_semana: ['cinza',    'Sem expediente'],
+  feriado:       ['cinza',    'Feriado'],
+  ferias:        ['cinza',    'Férias'],
+  folga:         ['cinza',    'Folga'],
+  afastamento:   ['cinza',    'Afastamento'],
+  outro:         ['cinza',    'Ausência'],
+};
 const PRESENCA_TEXTO = { no_horario: 'No horário', atrasado: 'Chegou atrasado (dentro da tolerância)', fora_limite: 'Fora do horário limite' };
 
 // ---------------------------------------------------------------------
@@ -135,6 +152,8 @@ const PAGINAS = {
   logs: { titulo: 'Histórico de Acessos', desc: 'Consulte, filtre e exporte as movimentações da portaria.', href: 'logs.html', perfis: OPERADORES },
   presenca: { titulo: 'Presença', desc: 'Chegadas da semana, alertas, horário de entrada, feriados e ausências.', href: 'presenca.html', perfis: ['admin', 'rh'] },
   funcionarios: { titulo: 'Funcionários', desc: 'Cadastre funcionários e libere o acesso pelo app do celular.', href: 'funcionarios.html', perfis: ['admin', 'rh'] },
+  // Ficha: aberta a partir da lista de funcionários (não aparece no menu)
+  funcionario: { titulo: 'Ficha do funcionário', desc: 'Presença, acessos e celulares de um funcionário.', href: 'funcionario.html', perfis: ['admin', 'rh'], menu: 'funcionarios' },
   usuarios: { titulo: 'Operadores', desc: 'Gerencie quem acessa o sistema e com qual perfil.', href: 'usuarios.html', perfis: ['admin'] },
   terminal: { titulo: 'Terminal de acesso', desc: 'Aproxime o QR Code do celular da câmera.', href: 'terminal.html', perfis: ['terminal'] },
 };
@@ -165,9 +184,10 @@ function montarShell(pagina, op) {
   nav.setAttribute('aria-label', 'Principal');
   for (const [chave, cfg] of Object.entries(PAGINAS)) {
     if (cfg.perfis && !cfg.perfis.includes(op.perfil)) continue;
+    if (cfg.menu) continue;
     const a = el('a', null, cfg.titulo);
     a.href = cfg.href;
-    if (chave === pagina) a.setAttribute('aria-current', 'page');
+    if (chave === pagina || chave === PAGINAS[pagina].menu) a.setAttribute('aria-current', 'page');
     nav.append(a);
   }
   $('#side').append(marca(), nav, el('div', 'foot', 'Sistema protegido'));
@@ -336,6 +356,16 @@ function baixarCsv(nomeArquivo, linhas) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
+
+// Minutos → "7h05"
+function fmtDuracao(min) {
+  if (min == null) return '—';
+  const m = Math.round(Number(min));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
+}
+
+// Número no formato brasileiro (1.234 · 57,1)
+const fmtNum = (n, casas = 0) => (n == null ? '—' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }));
 
 // Hoje em Brasília, pela hora do servidor
 function hojeIso() {

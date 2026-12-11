@@ -9,8 +9,9 @@
 5. `20261119000000_passkey.sql` (no projeto: `banco/05_passkey.sql`): funções do Face ID (passkey) usadas pela Edge Function `app-passkey`
 6. `20261130000000_perfil_terminal.sql` (no projeto: `banco/06_perfil_terminal.sql`): perfil **terminal**. **Rodar sozinha**, numa execução separada
 7. `20261130000100_presenca.sql` (no projeto: `banco/07_presenca.sql`): controle de presença, limite de horário, alertas, bolinhas, documento conferido
+8. `20261210000000_ficha_funcionario.sql` (no projeto: `banco/08_ficha_funcionario.sql`): ficha do funcionário. **Só leitura**: não cria tabela nem altera dados
 
-No repositório, os sete ficam em `portaria-web/supabase/migrations/`.
+No repositório, os oito ficam em `portaria-web/supabase/migrations/`.
 
 **Diagrama:** `safeaccess.dbml` (abre em dbdiagram.io)
 
@@ -115,6 +116,7 @@ App: consulta qr_tokens.resultado ──► "entrada", "saida" ou "fora_do_horar
 | `registrar_entrada_externo(tipo, nome, documento_tipo, documento, empresa, setor, visitada, motivo, observacao, documento_conferido)` | Portaria | Procura pelo documento, cadastra se não existir e registra a entrada, tudo numa transação. **Exige `p_documento_conferido = true`** (07) |
 | `liberar_entrada_funcionario(pessoa_id, motivo)` | Porteiro, RH, admin (07) | Só para funcionário **bloqueado** (passou do limite). Motivo de 5 a 300 caracteres. Grava quem liberou, alerta o RH e registra a entrada |
 | `espelho_semana(inicio, setor_id, termo)` | RH/admin (07) | Bolinhas: uma linha por funcionário ativo com `dias` = `[{data, status, chegada_em, prevista, bloqueada, liberada, motivo_liberacao}]` (dias de trabalho configurados da semana de `inicio`) |
+| `ficha_funcionario(pessoa_id, inicio, fim)` | RH/admin (08) | Tudo de um funcionário no período: `pessoa` (só o final do documento), `dentro`, `aparelhos`, `resumo`, `dias` (mesmos status das bolinhas, todos os dias do calendário), `movimentacoes` (até 500) e `alertas` |
 | `marcar_alertas_lidos(ids[])` | RH/admin (07) | Marca alertas como lidos (grava quem leu) |
 | `agora_servidor()` | Qualquer logado (07) | `{agora, hoje, fuso}`: hora oficial. As telas não usam o relógio do computador |
 | `buscar_pessoas(termo, limite)` | Portaria | Busca por nome, matrícula ou documento completo; devolve só `documento_final` e se está dentro |
@@ -131,7 +133,7 @@ App: consulta qr_tokens.resultado ──► "entrada", "saida" ou "fora_do_horar
 | `eh_terminal()` / `pessoa_atual_id()` | Qualquer logado | É o terminal? / id do funcionário logado |
 | `limpar_temporarios()` | **Só service_role / pg_cron** | Apaga desafios, QRs não usados e convites vencidos |
 
-Funções internas da 07 (`_status_chegada`, `_motivo_sem_jornada`, `_avaliar_chegada`, `_registrar_bloqueio`, `_criar_alerta`)
+Funções internas da 07 (`_status_chegada`, `_motivo_sem_jornada`, `_avaliar_chegada`, `_registrar_bloqueio`, `_criar_alerta`) e da 08 (`_dias_presenca`, `_conferir_periodo_rh`)
 não podem ser chamadas pela API.
 
 **Conteúdo do QR Code:** só o `token` (64 caracteres hexadecimais).
@@ -209,7 +211,8 @@ Depois disso, os demais operadores (e o **terminal**) são criados pela tela **O
 - [x] Login real no app (matrícula + senha, troca obrigatória) — testado no Supabase real.
 - [x] `app-passkey` + telas do app (convite, Face ID, QR de 60 s, resultado, celulares no Perfil).
 - [x] Perfil terminal, hora do servidor, limite de 15 min com alerta ao RH, bolinhas, documento conferido (06 e 07).
-- [ ] Rodar a 06 e a 07 no **Supabase real** e configurar o horário de entrada.
+- [x] Ficha do funcionário (08).
+- [ ] Rodar a 06, a 07 e a 08 no **Supabase real** e configurar o horário de entrada.
 - [ ] Testar o Face ID em celulares reais (Android e iPhone) no endereço definitivo.
 - [ ] Testar a migration 05 e a `app-passkey` no **Supabase real**.
 - [ ] **Justificativas** de atraso/falta pelo app + aprovação do RH.
@@ -259,4 +262,4 @@ para conferir que podem ser repetidos. Foram verificados, entre outros:
   alertas, configuração, feriados, ausências e filtro de data. O teste antigo (22) continuou passando.
 
 No Supabase real já foram testados: migrations 01 a 04, `rh-acesso-funcionario` e o login do app.
-**Ainda não testados no Supabase real:** migrations 05, 06 e 07, `app-passkey` e o Realtime dos alertas.
+**Ainda não testados no Supabase real:** migrations 05, 06, 07 e 08, `app-passkey` e o Realtime dos alertas.

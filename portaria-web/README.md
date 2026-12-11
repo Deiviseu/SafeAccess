@@ -16,6 +16,7 @@ Os dados ficam no Supabase, e as regras de negócio ficam no banco.
 | `logs.html` | porteiro, RH, admin | Histórico com filtros no servidor, paginação, resumo do dia e exportação CSV **sem documento**. |
 | `presenca.html` | RH, admin | **Bolinhas** da semana por funcionário (verde, laranja, vermelho, vazio, cinza), alertas, horário de entrada/tolerância/limite, feriados e férias/folgas/afastamentos. |
 | `funcionarios.html` | RH, admin | Cadastro de funcionários e liberação do acesso ao app: senha inicial, convite com QR para cadastrar o celular, novo convite, redefinir senha e revogar celular. |
+| `funcionario.html?id=…` | RH, admin | **Ficha do funcionário** (aberta pelo botão Ficha em Funcionários ou pelo nome na Presença): situação agora, acesso ao app, calendário do mês com as cores da presença, pontualidade, atrasos, faltas, chegada média, tempo médio na empresa, celulares, ocorrências e entradas e saídas do mês. Exporta CSV. |
 | `usuarios.html` | admin | Lista de operadores com e-mail e último acesso, criação, troca de perfil e ativação/desativação. |
 
 ## Estrutura
@@ -37,6 +38,7 @@ supabase/migrations/20261118000000_funcionarios.sql         ← migration 04
 supabase/migrations/20261119000000_passkey.sql              ← migration 05 (Face ID do app)
 supabase/migrations/20261130000000_perfil_terminal.sql      ← migration 06 (perfil terminal; rodar SOZINHA antes da 07)
 supabase/migrations/20261130000100_presenca.sql             ← migration 07 (presença, limite de horário, alertas)
+supabase/migrations/20261210000000_ficha_funcionario.sql    ← migration 08 (ficha do funcionário; só leitura)
 supabase/functions/admin-criar-operador/index.ts            ← Edge Function (operadores)
 supabase/functions/rh-acesso-funcionario/index.ts           ← Edge Function (acesso dos funcionários)
 supabase/functions/app-passkey/index.ts                     ← Edge Function (Face ID e QR do app)
@@ -45,8 +47,8 @@ testes/                 ← testes do banco e do navegador (não publicar)
 
 ## Instalação
 
-1. **Banco:** rode as migrations da pasta `supabase/migrations` em ordem (01 → 02 → … → 07)
-   no SQL Editor (ou `supabase db push`). As migrations 02 a 07 podem ser executadas mais de uma vez.
+1. **Banco:** rode as migrations da pasta `supabase/migrations` em ordem (01 → 02 → … → 08)
+   no SQL Editor (ou `supabase db push`). As migrations 02 a 08 podem ser executadas mais de uma vez.
    **Rode a 06 numa execução separada** e só depois a 07 (o PostgreSQL só aceita usar o perfil
    novo depois que a 06 foi confirmada).
    Depois da 07, abra **Presença** e preencha o **horário de entrada**: até lá não há cores nem bloqueio.
@@ -113,12 +115,18 @@ testes/                 ← testes do banco e do navegador (não publicar)
   tentativa gravada e 1 alerta só, liberação com motivo, presença imutável (nem admin nem
   superusuário alteram), documento conferido, feriado, férias, bolinhas, alertas e auditoria.
   Os testes 20, 30 e 40 continuam passando com a 07 aplicada.
+- **Ficha do funcionário (migration 08):** `testes/banco/60_testes_ficha.sql`, 27 checagens e
+  10 erros esperados: dias com as cores da Presença (feriado antes de férias, dias antes do cadastro,
+  sem horário configurado), liberação com motivo, tempo na empresa, chegada média, celulares,
+  alertas do período, períodos inválidos e acesso só de RH/admin. Os testes 20 a 50 continuam passando com a 08.
 - **Navegador:** Chrome headless com câmera falsa exibindo um QR emitido pelo banco.
   São 22 verificações em `testes/navegador/teste_navegador.py`, cobrindo login, leitura do QR
   pelo jsQR, visitante, saída, histórico, CSV, operadores e Edge Function rodando em Deno.
   Mais 18 em `testes/navegador/teste_presenca.py`, com o **PC 3 h adiantado e no fuso de Tóquio**:
   terminal, relógio do servidor, QR fora do horário, liberação, documento conferido, bolinhas,
   alertas, configuração, feriados, ausências e filtro de data do histórico.
+  Ficha do funcionário: 17 verificações no Chrome headless (botão Ficha, link na Presença,
+  calendário, mês anterior, CSV, id inválido ou inexistente, porteiro barrado).
   Nenhum erro no console, inclusive de CSP.
 - **Limite:** o PostgREST e o Auth foram **simulados** por `testes/navegador/servidor-teste.mjs`.
   As funções SQL, o RLS e os papéis são os reais, mas **ainda não foi testado no Supabase real**.
